@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Post Builder</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;display:flex;flex-direction:column;}
+
+/* TOP BAR */
+#topbar{background:#0f3460;padding:10px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid #1e5799;flex-shrink:0;}
+#topbar h1{font-size:15px;font-weight:700;color:#fff;margin-right:6px;white-space:nowrap;}
+.tb-sep{width:1px;height:28px;background:#2a6cb8;margin:0 4px;}
+.tb-btn{background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:12px;white-space:nowrap;transition:background .15s;}
+.tb-btn:hover{background:#2a7ec8;}
+.tb-btn.primary{background:#c0392b;border-color:#e74c3c;}
+.tb-btn.primary:hover{background:#e74c3c;}
+
+/* MAIN */
+#main{display:flex;flex:1;overflow:hidden;min-height:0;}
+
+/* PANEL */
+#panel{width:275px;min-width:240px;background:#16213e;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;border-right:1px solid #0f3460;flex-shrink:0;}
+.section-title{
+  font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;
+  color:#d0e8ff;border-bottom:1px solid #2a4a6e;padding-bottom:6px;margin-bottom:8px;
+  cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center;
+}
+.section-title::after{content:'▲';font-size:9px;color:#7fa8d8;transition:transform .2s;}
+.section-title.collapsed::after{transform:rotate(180deg);}
+.panel-block{background:#1a2a4a;border-radius:8px;padding:10px;}
+.panel-body{transition:opacity .15s;}
+.panel-body.collapsed{display:none;}
+/* Color picker row */
+.color-row{display:flex;gap:5px;align-items:center;margin-bottom:6px;}
+.color-row input[type=color]{width:34px;height:30px;flex-shrink:0;padding:1px;border-radius:3px;border:1px solid #2a5a90;cursor:pointer;background:#0f3060;}
+.color-hex{flex:1;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:4px 6px;border-radius:4px;font-size:11px;font-family:monospace;margin-bottom:0!important;}
+.color-rgb{flex:1.4;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:4px 6px;border-radius:4px;font-size:11px;font-family:monospace;margin-bottom:0!important;}
+.panel-btn{width:100%;background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:8px;border-radius:6px;cursor:pointer;font-size:12px;margin-bottom:6px;transition:background .15s;}
+.panel-btn:hover{background:#2a7ec8;}
+.panel-btn.danger{background:#6b0000;border-color:#b00;}
+.phrase-btn{width:100%;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:6px 8px;border-radius:5px;cursor:pointer;font-size:11px;text-align:left;transition:background .15s;}
+.phrase-btn:hover{background:#1e5799;color:#fff;}
+label.prop-label{font-size:11px;color:#9ab8d8;display:block;margin-bottom:3px;}
+input[type=text],input[type=number],select,textarea{width:100%;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;box-sizing:border-box;}
+textarea{min-height:72px;resize:vertical;line-height:1.5;font-family:inherit;}
+input[type=range]{width:100%;margin-bottom:4px;accent-color:#3a87d0;}
+input[type=color]{width:36px;height:28px;border:none;border-radius:3px;cursor:pointer;background:none;}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.row>*{flex:1;margin-bottom:0!important;}
+.hint{font-size:10px;color:#5a80a8;margin-bottom:8px;line-height:1.5;}
+.val-label{font-size:10px;color:#7fa8d8;text-align:right;margin-top:-3px;margin-bottom:6px;}
+.contact-section{background:#1a2a4a;border-radius:8px;padding:10px;}
+.contact-section input[type=text]{margin-bottom:4px;}
+.mode-btn{flex:1;background:#0f3060;border:1px solid #2a5090;color:#aac;padding:5px 4px;border-radius:4px;cursor:pointer;font-size:11px;text-align:center;transition:all .15s;}
+.mode-btn.active{background:#1e5799;border-color:#3a87d0;color:#fff;font-weight:600;}
+.exp-fmt-btn{flex:1;text-align:center;padding:8px 4px;border-radius:6px;cursor:pointer;font-size:13px;background:#0f3060;border:1px solid #2a5a90;color:#9ab8d8;transition:all .15s;font-weight:600;}
+.exp-fmt-btn.active{background:#1e5799;border-color:#3a87d0;color:#fff;}
+.exp-fmt-btn:hover{background:#1a4a80;color:#fff;}
+
+/* CANVAS */
+#canvas-wrap{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;background:#111827;}
+#poster-scaler{transform-origin:top left;flex-shrink:0;}
+
+/* POSTER */
+#poster{position:relative;width:1080px;height:1080px;background:#444;overflow:hidden;flex-shrink:0;cursor:default;}
+
+/* BG */
+#bg-container{position:absolute;z-index:0;cursor:move;user-select:none;display:none;}
+#bg-container.bg-sel{outline:2px dashed rgba(255,200,0,.9);}
+#bg-img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none;}
+
+/* BG CROP OVERLAY */
+#bg-crop-overlay{
+  position:absolute;z-index:6;display:none;
+  border:2px solid rgba(255,220,0,.95);
+  box-shadow:0 0 0 9999px rgba(0,0,0,.45);
+  cursor:move;user-select:none;box-sizing:border-box;
+  pointer-events:all;
+}
+#bg-crop-overlay.active{display:block;}
+.bg-crop-rh{
+  position:absolute;width:14px;height:14px;
+  background:#ffd600;border:2px solid #000;border-radius:2px;z-index:7;
+  pointer-events:all;
+}
+/* corners */
+.bg-crop-rh[data-d="nw"]{top:-7px;left:-7px;cursor:nw-resize;}
+.bg-crop-rh[data-d="ne"]{top:-7px;right:-7px;cursor:ne-resize;}
+.bg-crop-rh[data-d="se"]{bottom:-7px;right:-7px;cursor:se-resize;}
+.bg-crop-rh[data-d="sw"]{bottom:-7px;left:-7px;cursor:sw-resize;}
+/* edges */
+.bg-crop-rh[data-d="n"]{top:-7px;left:50%;margin-left:-7px;cursor:n-resize;}
+.bg-crop-rh[data-d="s"]{bottom:-7px;left:50%;margin-left:-7px;cursor:s-resize;}
+.bg-crop-rh[data-d="e"]{right:-7px;top:50%;margin-top:-7px;cursor:e-resize;}
+.bg-crop-rh[data-d="w"]{left:-7px;top:50%;margin-top:-7px;cursor:w-resize;}
+#bg-crop-toolbar{
+  position:absolute;z-index:62;display:none;
+  background:rgba(0,0,0,.78);border-radius:6px;
+  padding:5px 10px;gap:6px;align-items:center;
+  top:8px;left:50%;transform:translateX(-50%);
+  white-space:nowrap;font-size:12px;pointer-events:all;
+}
+#bg-crop-toolbar.visible{display:flex;}
+#bg-crop-toolbar button{background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:5px 10px;border-radius:4px;cursor:pointer;font-size:12px;}
+#bg-crop-toolbar button.danger{background:#6b0000;border-color:#b00;}
+
+/* resize handles shared */
+.rh{position:absolute;width:13px;height:13px;border:2px solid #000;border-radius:2px;z-index:5;display:none;}
+.bg-rh{background:#ffd600;}
+#bg-container.bg-sel .bg-rh{display:block;}
+.bg-rh[data-d="nw"]{top:-7px;left:-7px;cursor:nw-resize;}
+.bg-rh[data-d="n"]{top:-7px;left:calc(50% - 7px);cursor:n-resize;}
+.bg-rh[data-d="ne"]{top:-7px;right:-7px;cursor:ne-resize;}
+.bg-rh[data-d="e"]{top:calc(50% - 7px);right:-7px;cursor:e-resize;}
+.bg-rh[data-d="se"]{bottom:-7px;right:-7px;cursor:se-resize;}
+.bg-rh[data-d="s"]{bottom:-7px;left:calc(50% - 7px);cursor:s-resize;}
+.bg-rh[data-d="sw"]{bottom:-7px;left:-7px;cursor:sw-resize;}
+.bg-rh[data-d="w"]{top:calc(50% - 7px);left:-7px;cursor:w-resize;}
+
+/* FLOAT TOOLBARS */
+.float-toolbar{position:absolute;z-index:60;display:none;background:rgba(0,0,0,.78);border-radius:6px;padding:4px 8px;gap:6px;align-items:center;flex-wrap:wrap;top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:all;font-size:11px;}
+.float-toolbar.visible{display:flex;}
+.float-toolbar button{background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:3px 9px;border-radius:4px;cursor:pointer;font-size:11px;}
+.float-toolbar button:hover{background:#2a7ec8;}
+.float-toolbar .ft-sep{width:1px;height:18px;background:#3a5a90;}
+.float-toolbar .ft-label{color:#9ab8d8;font-size:10px;}
+
+/* OVERLAY */
+#overlay{position:absolute;inset:0;z-index:1;background:linear-gradient(to bottom,rgba(0,0,0,.15)0%,rgba(0,0,0,.05)40%,rgba(0,0,0,.35)65%,rgba(0,0,0,.55)100%);pointer-events:none;}
+
+/* LOGO */
+#logo-container{position:absolute;z-index:25;top:20px;left:840px;width:220px;height:100px;overflow:hidden;cursor:move;user-select:none;display:none;}
+#logo-container.logo-sel{outline:2px dashed rgba(100,200,255,.9);}
+#logo-inner{position:absolute;pointer-events:none;}
+#logo-img{display:block;width:100%;height:100%;object-fit:fill;}
+#logo-placeholder-box{position:absolute;top:20px;right:20px;z-index:25;width:200px;height:80px;border:2px dashed rgba(255,255,255,.4);border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:rgba(255,255,255,.5);font-size:12px;}
+#logo-placeholder-box:hover{border-color:#fff;color:#fff;}
+.logo-rh{background:#00d4ff;}
+#logo-container.logo-sel .logo-rh{display:block;}
+.logo-rh[data-d="nw"]{top:-7px;left:-7px;cursor:nw-resize;}
+.logo-rh[data-d="n"]{top:-7px;left:calc(50% - 7px);cursor:n-resize;}
+.logo-rh[data-d="ne"]{top:-7px;right:-7px;cursor:ne-resize;}
+.logo-rh[data-d="e"]{top:calc(50% - 7px);right:-7px;cursor:e-resize;}
+.logo-rh[data-d="se"]{bottom:-7px;right:-7px;cursor:se-resize;}
+.logo-rh[data-d="s"]{bottom:-7px;left:calc(50% - 7px);cursor:s-resize;}
+.logo-rh[data-d="sw"]{bottom:-7px;left:-7px;cursor:sw-resize;}
+.logo-rh[data-d="w"]{top:calc(50% - 7px);left:-7px;cursor:w-resize;}
+.crop-rh{background:#00e676;}
+#logo-container.logo-sel.logo-crop .crop-rh{display:block;}
+#logo-container.logo-crop{outline:2px dashed rgba(0,230,118,.9)!important;}
+
+/* TEXT BOXES */
+.text-box{position:absolute;z-index:20;cursor:move;user-select:none;min-width:80px;min-height:30px;padding:4px;}
+.text-box.selected{outline:2px dashed rgba(255,255,255,.85);}
+.text-box span{display:block;line-height:1.15;white-space:pre-wrap;word-break:break-word;}
+.tb-rh{position:absolute;bottom:-5px;right:-5px;width:12px;height:12px;background:#fff;border-radius:2px;cursor:se-resize;z-index:21;}
+
+/* TOP BAR */
+#top-bar{
+  position:absolute;top:0;left:0;right:0;height:120px;
+  background:rgba(10,50,120,.88);z-index:12;
+  display:none;cursor:default;user-select:none;
+  align-items:center;justify-content:center;
+}
+#top-bar.visible{display:flex;}
+#top-bar-text{
+  color:#fff;font-size:28px;font-weight:700;
+  text-align:center;padding:0 40px;width:100%;outline:none;
+  text-shadow:1px 2px 6px rgba(0,0,0,.4);
+  font-family:'Segoe UI',sans-serif;
+}
+#top-bar-drag-handle{
+  position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);
+  width:60px;height:20px;background:rgba(255,255,255,.2);
+  border-radius:10px;cursor:ns-resize;display:flex;
+  align-items:center;justify-content:center;z-index:20;
+}
+#top-bar-drag-handle::after{
+  content:'⠿';color:rgba(255,255,255,.6);font-size:14px;letter-spacing:2px;
+}
+#top-bar-resize-hint{
+  position:absolute;bottom:2px;right:8px;
+  font-size:9px;color:rgba(255,255,255,.35);pointer-events:none;
+}
+
+/* BOTTOM BAR */
+#bottom-bar{position:absolute;bottom:0;left:0;right:0;height:260px;z-index:15;display:flex;}
+.contact-card{flex:1;position:relative;background:rgba(10,50,120,.88);padding:24px 18px 14px 18px;display:flex;flex-direction:column;justify-content:flex-end;}
+.contact-card.right{text-align:right;align-items:flex-end;}
+.contact-photo-wrap{position:absolute;top:-148px;width:200px;height:200px;border-radius:50%;overflow:hidden;border:6px solid #fff;background:#2a4a7a;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.contact-card:not(.right) .contact-photo-wrap{left:18px;}
+.contact-card.right .contact-photo-wrap{right:18px;}
+.contact-outline .contact-photo-wrap{top:-172px;}
+.contact-photo-wrap img{width:100%;height:100%;object-fit:cover;display:none;}
+.photo-placeholder{font-size:11px;color:rgba(255,255,255,.6);text-align:center;padding:6px;}
+.contact-name{font-size:26px;font-weight:700;color:#fff;line-height:1.2;margin-bottom:3px;}
+.contact-title{font-size:18px;color:#a8c8f0;margin-bottom:8px;}
+.contact-details{font-size:16px;color:#cde;line-height:1.6;}
+/* Outline mode: paint-order trick renders stroke BEHIND fill so full color shows */
+.contact-outline .contact-name{
+  font-size:34px;font-weight:900;letter-spacing:0.5px;
+  -webkit-text-stroke:3px #000;
+  paint-order:stroke fill;
+  text-shadow:0 2px 6px rgba(0,0,0,0.9),0 0 2px #000;
+}
+.contact-outline .contact-title{
+  font-size:22px;font-weight:700;letter-spacing:0.3px;
+  -webkit-text-stroke:2.5px #000;
+  paint-order:stroke fill;
+  text-shadow:0 2px 5px rgba(0,0,0,0.9),0 0 2px #000;
+}
+.contact-outline .contact-details{
+  font-size:20px;font-weight:700;letter-spacing:0.2px;
+  -webkit-text-stroke:2px #000;
+  paint-order:stroke fill;
+  text-shadow:0 2px 5px rgba(0,0,0,0.9),0 0 2px #000;
+}
+.contact-details a{color:#fff !important;text-decoration:none !important;}
+.contact-details a:visited{color:#fff !important;}
+.contact-details a:hover{color:#fff !important;text-decoration:underline;}
+[contenteditable="true"]{outline:none;}
+[contenteditable="true"]:focus{background:rgba(255,255,255,.07);border-radius:3px;}
+
+/* CENTER PANEL */
+#center-panel{position:relative;background:rgba(10,50,120,.88);display:flex;align-items:center;justify-content:center;width:200px;flex-shrink:0;border-left:1px solid rgba(255,255,255,.08);border-right:1px solid rgba(255,255,255,.08);}
+#center-add-btn{color:rgba(255,255,255,.4);font-size:11px;text-align:center;border:2px dashed rgba(255,255,255,.25);border-radius:8px;padding:12px 10px;cursor:pointer;transition:all .2s;line-height:1.8;width:80%;}
+#center-add-btn:hover{color:#fff;border-color:rgba(255,255,255,.6);}
+#center-widget{position:absolute;display:none;cursor:move;user-select:none;}
+#center-widget.cw-sel{outline:2px dashed rgba(255,200,0,.85);}
+#center-widget .cw-rh{position:absolute;width:12px;height:12px;background:#ffd600;border:2px solid #000;border-radius:2px;z-index:5;display:none;}
+#center-widget.cw-sel .cw-rh{display:block;}
+.cw-rh[data-d="nw"]{top:-6px;left:-6px;cursor:nw-resize;}
+.cw-rh[data-d="n"]{top:-6px;left:calc(50% - 6px);cursor:n-resize;}
+.cw-rh[data-d="ne"]{top:-6px;right:-6px;cursor:ne-resize;}
+.cw-rh[data-d="e"]{top:calc(50% - 6px);right:-6px;cursor:e-resize;}
+.cw-rh[data-d="se"]{bottom:-6px;right:-6px;cursor:se-resize;}
+.cw-rh[data-d="s"]{bottom:-6px;left:calc(50% - 6px);cursor:s-resize;}
+.cw-rh[data-d="sw"]{bottom:-6px;left:-6px;cursor:sw-resize;}
+.cw-rh[data-d="w"]{top:calc(50% - 6px);left:-6px;cursor:w-resize;}
+#cw-text-content{width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;pointer-events:none;}
+#cw-img{width:100%;height:100%;object-fit:contain;display:none;pointer-events:none;}
+#cw-qr-wrap{width:100%;height:100%;display:none;pointer-events:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;}
+#cw-qr-wrap.active{display:flex;}
+#cw-qr{display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+#cw-qr-caption{color:#fff;font-size:13px;font-weight:600;text-align:center;width:100%;padding:0 4px;word-break:break-word;display:none;pointer-events:none;}
+#cw-qr-caption.visible{display:block;}
+
+/* PANEL HIDDEN DEFAULTS */
+#props-panel{display:none;}
+#bg-props-panel{display:none;}
+#logo-props-panel{display:none;}
+#cw-props-panel{display:none;}
+
+/* TEXT EFFECTS */
+.fx-shadow{text-shadow:2px 3px 8px rgba(0,0,0,.7);}
+.fx-outline{-webkit-text-stroke:1px #000;}
+.fx-glow{text-shadow:0 0 15px currentColor,0 0 30px currentColor;}
+.fx-heavy-shadow{text-shadow:3px 5px 0 rgba(0,0,0,.8);}
+
+::-webkit-scrollbar{width:6px;}
+
+/* SYMBOL PICKER */
+#symbol-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:10000;align-items:center;justify-content:center;}
+#symbol-modal.open{display:flex;}
+#symbol-box{background:#16213e;border:1px solid #2a5a90;border-radius:12px;width:620px;max-width:96vw;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.7);}
+#symbol-header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid #2a4a6e;flex-shrink:0;}
+#symbol-header h2{flex:1;font-size:15px;font-weight:700;color:#fff;margin:0;}
+#symbol-search{flex:2;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:6px 10px;border-radius:6px;font-size:13px;outline:none;}
+#symbol-close{background:none;border:none;color:#aac;font-size:20px;cursor:pointer;padding:0 4px;}
+#symbol-tabs{display:flex;gap:4px;padding:8px 12px;flex-shrink:0;flex-wrap:wrap;border-bottom:1px solid #2a4a6e;}
+.sym-tab{background:#0f3060;border:1px solid #2a5090;color:#9ab8d8;padding:4px 10px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;transition:all .15s;}
+.sym-tab.active{background:#1e5799;border-color:#3a87d0;color:#fff;}
+#symbol-grid{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;}
+.sym-btn{background:#0f3060;border:1px solid #1a3a6a;border-radius:5px;color:#eee;cursor:pointer;font-size:18px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;transition:all .12s;title:attr(data-label);}
+.sym-btn:hover{background:#1e5799;border-color:#3a87d0;transform:scale(1.15);}
+.sym-btn.text-sym{font-size:12px;width:auto;min-width:42px;padding:0 6px;}
+#symbol-footer{padding:10px 14px;border-top:1px solid #2a4a6e;display:flex;gap:8px;align-items:center;flex-shrink:0;}
+#symbol-preview{flex:1;background:#0f3060;border:1px solid #2a5a90;border-radius:6px;padding:6px 10px;color:#eee;font-size:13px;min-height:32px;word-break:break-all;}
+#symbol-insert-btn{background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:8px 18px;border-radius:6px;cursor:pointer;font-weight:700;font-size:13px;}
+#symbol-insert-btn:hover{background:#2a7ec8;}
+#symbol-size-row{display:flex;align-items:center;gap:6px;font-size:11px;color:#9ab8d8;}
+#symbol-size{width:60px;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:3px 6px;border-radius:4px;font-size:12px;}
+
+/* ── POSTER FRAME ── */
+#poster-frame {
+  display: none;
+  pointer-events: none;
+}
+#poster-frame.visible { display: block; }
+#frame-top  {
+  position: absolute; top: 0; left: 0; right: 0;
+  z-index: 13;
+}
+#frame-left {
+  position: absolute; top: 0; left: 0;
+  z-index: 13;
+}
+#frame-right {
+  position: absolute; top: 0; right: 0;
+  z-index: 13;
+}
+::-webkit-scrollbar-track{background:#0d1b2e;}
+::-webkit-scrollbar-thumb{background:#2a5a90;border-radius:3px;}
+
+/* ── TOGGLE SWITCH ── */
+.toggle-sw{position:relative;display:inline-block;width:38px;height:20px;margin-left:auto;}
+.toggle-sw input{opacity:0;width:0;height:0;}
+.toggle-sl{position:absolute;cursor:pointer;inset:0;background:#2a4a6e;border-radius:20px;transition:.3s;}
+.toggle-sl:before{content:'';position:absolute;width:14px;height:14px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s;}
+.toggle-sw input:checked+.toggle-sl{background:#D4A017;}
+.toggle-sw input:checked+.toggle-sl:before{transform:translateX(18px);}
+
+/* ── GOLD CURVED BANNER ── */
+#gold-banner{
+  /* bottom flush with blue bar top (220px from canvas bottom) */
+  position:absolute; bottom:260px; left:0; right:0; height:100px;
+  z-index:14; display:none; pointer-events:none;
+}
+#gold-banner.visible{display:block;}
+#gold-banner svg{position:absolute;top:0;left:0;width:100%;height:100%;}
+#gold-banner-text{
+  /* sits at the TOP of the banner (sides are highest point) */
+  position:absolute;
+  top:0px; left:0; right:0; height:52px;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:all; z-index:2;
+}
+#gold-text-span{
+  font-family:'Dancing Script','Brush Script MT',cursive;
+  font-size:48px;font-weight:700;color:#fff;
+  text-shadow:1px 2px 8px rgba(0,0,0,0.5);
+  white-space:nowrap;outline:none;text-align:center;cursor:text;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <h1>&#128247; Post Builder</h1>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="triggerBgUpload()">&#128444; Background</button>
+  <button class="tb-btn" onclick="addTextBox()">&#9998; Add Text</button>
+  <button class="tb-btn" onclick="openSymbolPicker()" title="Symbol &amp; Emoji Library">&#10024; Symbols</button>
+  <button class="tb-btn" onclick="triggerLogoUpload()">&#127991; Logo</button>
+  <div class="tb-sep"></div>
+  <label style="font-size:11px;color:#9ab8d8;white-space:nowrap;">Size:</label>
+  <select id="canvas-preset" onchange="applyCanvasPreset()" style="background:#0f3460;border:1px solid #3a87d0;color:#fff;padding:5px 8px;border-radius:5px;font-size:12px;cursor:pointer;">
+    <optgroup label="Meta / Facebook">
+      <option value="1080,1080,FB_Post_Square" selected>FB Post Square 1080x1080</option>
+      <option value="1080,1350,FB_Post_Feed_4x5">FB Post Feed 4:5 1080x1350 ★ best for feed</option>
+      <option value="1200,628,FB_Post_Landscape">FB Post Landscape 1200x628</option>
+      <option value="1080,1920,FB_Story">FB Story 1080x1920</option>
+      <option value="820,312,FB_Cover">FB Cover 820x312</option>
+    </optgroup>
+    <optgroup label="Instagram">
+      <option value="1080,1080,IG_Post_Square">IG Post Square 1080x1080</option>
+      <option value="1080,1350,IG_Post_Portrait">IG Post Portrait 1080x1350</option>
+      <option value="1080,566,IG_Post_Landscape">IG Post Landscape 1080x566</option>
+      <option value="1080,1920,IG_Story_Reel">IG Story/Reel 1080x1920</option>
+    </optgroup>
+    <optgroup label="LinkedIn">
+      <option value="1200,627,LinkedIn_Post">LinkedIn Post 1200x627</option>
+      <option value="1128,191,LinkedIn_Cover">LinkedIn Cover 1128x191</option>
+      <option value="1080,1080,LinkedIn_Square">LinkedIn Square 1080x1080</option>
+    </optgroup>
+    <optgroup label="Custom">
+      <option value="custom">Custom...</option>
+    </optgroup>
+  </select>
+  <span id="canvas-size-label" style="font-size:11px;color:#7fa8d8;white-space:nowrap;">1080x1080</span>
+  <div class="tb-sep"></div>
+  <button class="tb-btn primary" onclick="openExportModal()">&#8659; Export</button>
+</div>
+
+<!-- EXPORT MODAL -->
+<div id="export-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#16213e;border:1px solid #2a5a90;border-radius:12px;padding:28px 32px;min-width:320px;max-width:400px;box-shadow:0 8px 40px rgba(0,0,0,.6);">
+    <h2 style="font-size:16px;font-weight:700;color:#fff;margin-bottom:16px;">Export Image</h2>
+    <label style="font-size:11px;color:#9ab8d8;display:block;margin-bottom:6px;">Format</label>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <div class="exp-fmt-btn active" id="fmt-pdf"  onclick="selectFmt('pdf')">PDF</div>
+      <div class="exp-fmt-btn"        id="fmt-png"  onclick="selectFmt('png')">PNG</div>
+      <div class="exp-fmt-btn"        id="fmt-jpg"  onclick="selectFmt('jpg')">JPG</div>
+    </div>
+    <label style="font-size:11px;color:#9ab8d8;display:block;margin-bottom:4px;">Quality / Scale</label>
+    <select id="exp-quality" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:6px;border-radius:4px;font-size:12px;margin-bottom:14px;">
+      <option value="1">Standard 1x</option>
+      <option value="2" selected>High 2x (recommended)</option>
+      <option value="3">Ultra 3x (largest file)</option>
+    </select>
+    <label style="font-size:11px;color:#9ab8d8;display:block;margin-bottom:4px;">Filename</label>
+    <input type="text" id="exp-filename" value="post" style="width:100%;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:6px 8px;border-radius:4px;font-size:12px;margin-bottom:18px;">
+    <div style="display:flex;gap:10px;">
+      <button onclick="closeExportModal()" style="flex:1;background:#1a2a4a;border:1px solid #2a5a90;color:#aac;padding:9px;border-radius:6px;cursor:pointer;font-size:13px;">Cancel</button>
+      <button onclick="runExport()" id="exp-btn" style="flex:2;background:#c0392b;border:1px solid #e74c3c;color:#fff;padding:9px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:700;">Export</button>
+    </div>
+    <p id="exp-status" style="font-size:11px;color:#7fa8d8;text-align:center;margin-top:10px;min-height:16px;"></p>
+  </div>
+</div>
+
+<!-- CUSTOM SIZE MODAL -->
+<div id="custom-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;align-items:center;justify-content:center;">
+  <div style="background:#16213e;border:1px solid #2a5a90;border-radius:12px;padding:24px 28px;min-width:280px;box-shadow:0 8px 40px rgba(0,0,0,.6);">
+    <h2 style="font-size:15px;font-weight:700;color:#fff;margin-bottom:14px;">Custom Canvas Size</h2>
+    <label style="font-size:11px;color:#9ab8d8;display:block;margin-bottom:3px;">Width (px)</label>
+    <input type="number" id="custom-w" value="1080" min="100" max="5000" style="width:100%;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:6px 8px;border-radius:4px;font-size:12px;margin-bottom:10px;">
+    <label style="font-size:11px;color:#9ab8d8;display:block;margin-bottom:3px;">Height (px)</label>
+    <input type="number" id="custom-h" value="1080" min="100" max="5000" style="width:100%;background:#0f3060;border:1px solid #2a5a90;color:#eee;padding:6px 8px;border-radius:4px;font-size:12px;margin-bottom:16px;">
+    <div style="display:flex;gap:10px;">
+      <button onclick="cancelCustomSize()" style="flex:1;background:#1a2a4a;border:1px solid #2a5a90;color:#aac;padding:8px;border-radius:6px;cursor:pointer;font-size:12px;">Cancel</button>
+      <button onclick="applyCustomSize()" style="flex:1;background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:8px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+
+<!-- LEFT PANEL -->
+<div id="panel">
+
+  <!-- BG PROPS -->
+  <div id="bg-props-panel" class="panel-block">
+    <div class="section-title" onclick="toggleSection('sec_bg')">&#128444; Background</div>
+    <div class="panel-body" id="sec_bg">
+    <p class="hint">Drag to pan &bull; Yellow handles to resize</p>
+    <button class="panel-btn" style="margin-bottom:8px;" onclick="startBgCrop()">&#9986; Crop Image</button>
+    <label class="prop-label">Width (px)</label><input type="number" id="bg-w" min="50" max="5000" oninput="applyBgFromPanel()">
+    <label class="prop-label">Height (px)</label><input type="number" id="bg-h" min="50" max="5000" oninput="applyBgFromPanel()">
+    <label class="prop-label">X (px)</label><input type="number" id="bg-x" min="-3000" max="3000" oninput="applyBgFromPanel()">
+    <label class="prop-label">Y (px)</label><input type="number" id="bg-y" min="-3000" max="3000" oninput="applyBgFromPanel()">
+    <label class="prop-label">Scale</label>
+    <input type="range" id="bg-scale" min="5" max="500" value="100" oninput="scaleBgSlider()">
+    <div class="val-label"><span id="bg-scale-val">100</span>%</div>
+    <div class="row" style="margin-bottom:8px;">
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="fitBgToCanvas()">Fit</button>
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="fillBgToCanvas()">Fill</button>
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="centerBg()">Center</button>
+    </div>
+    <label class="prop-label">Brightness</label><input type="range" id="bg-bright" min="20" max="200" value="100" oninput="applyBgFilters()"><div class="val-label"><span id="bright-val">100</span>%</div>
+    <label class="prop-label">Contrast</label><input type="range" id="bg-contrast" min="20" max="200" value="100" oninput="applyBgFilters()"><div class="val-label"><span id="contrast-val">100</span>%</div>
+    <label class="prop-label">Saturation</label><input type="range" id="bg-saturate" min="0" max="300" value="100" oninput="applyBgFilters()"><div class="val-label"><span id="saturate-val">100</span>%</div>
+    <button class="panel-btn danger" onclick="removeBg()">&#128465; Remove Background</button>
+    </div>
+  </div>
+
+  <!-- LOGO PROPS -->
+  <div id="logo-props-panel" class="panel-block">
+    <div class="section-title" onclick="toggleSection('sec_logo')">&#127991; Logo</div>
+    <div class="panel-body" id="sec_logo">
+    <p class="hint"><b style="color:#00d4ff">Cyan</b> = resize box &bull; <b style="color:#00e676">Green</b> = resize image inside</p>
+    <div class="row" style="margin-bottom:4px;">
+      <div class="mode-btn active" id="mode-btn-move"   onclick="setLogoMode('move')">&#9995; Move</div>
+      <div class="mode-btn"        id="mode-btn-pan"    onclick="setLogoMode('pan')">&#128400; Pan</div>
+    </div>
+    <div class="row" style="margin-bottom:8px;">
+      <div class="mode-btn"        id="mode-btn-resize" onclick="setLogoMode('resize')">&#8596; Resize</div>
+      <div class="mode-btn"        id="mode-btn-crop"   onclick="setLogoMode('crop')">&#9986; Crop</div>
+    </div>
+    <label class="prop-label">Box Width (px)</label><input type="number" id="logo-cw" min="20" max="1080" oninput="applyLogoFromPanel()">
+    <label class="prop-label">Box Height (px)</label><input type="number" id="logo-ch" min="20" max="1080" oninput="applyLogoFromPanel()">
+    <label class="prop-label">X (px)</label><input type="number" id="logo-cx" min="-500" max="1500" oninput="applyLogoFromPanel()">
+    <label class="prop-label">Y (px)</label><input type="number" id="logo-cy" min="-500" max="1500" oninput="applyLogoFromPanel()">
+    <label class="prop-label">Image Scale</label>
+    <input type="range" id="logo-scale" min="10" max="500" value="100" oninput="scaleLogoSlider()">
+    <div class="val-label"><span id="logo-scale-val">100</span>%</div>
+    <label class="prop-label">Image X offset</label><input type="number" id="logo-ix" min="-2000" max="2000" oninput="applyLogoInnerFromPanel()">
+    <label class="prop-label">Image Y offset</label><input type="number" id="logo-iy" min="-2000" max="2000" oninput="applyLogoInnerFromPanel()">
+    <div class="row" style="margin-bottom:8px;">
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="logoFitToWindow()">Fit</button>
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="logoFillWindow()">Fill</button>
+      <button class="panel-btn" style="margin:0;padding:5px 6px;font-size:11px;" onclick="logoCenterInner()">Center</button>
+    </div>
+    <label class="prop-label">Opacity</label>
+    <input type="range" id="logo-opacity" min="10" max="100" value="100" oninput="applyLogoOpacity()">
+    <div class="val-label"><span id="logo-opacity-val">100</span>%</div>
+    <button class="panel-btn danger" onclick="removeLogo()">&#128465; Remove Logo</button>
+    </div>
+  </div>
+
+  <!-- TEXT PROPS -->
+  <div id="props-panel" class="panel-block">
+    <div class="section-title" onclick="toggleSection('sec_txt')">&#9998; Text Properties</div>
+    <div class="panel-body" id="sec_txt">
+    <label class="prop-label">Quick Phrases</label>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;">
+      <button class="phrase-btn" onclick="applyPhrase('CLEAR TO CLOSE IN 7 DAYS')">CLEAR TO CLOSE IN 7 DAYS</button>
+      <button class="phrase-btn" onclick="applyPhrase('Closing Day')">Closing Day</button>
+      <button class="phrase-btn" onclick="applyPhrase('Just Approved!')">Just Approved!</button>
+      <button class="phrase-btn" onclick="applyPhrase('Get Pre-Approved Today!')">Get Pre-Approved Today!</button>
+      <button class="phrase-btn" onclick="applyPhrase('⭐⭐⭐⭐⭐  Five Star Review')">⭐⭐⭐⭐⭐  Five Star Review</button>
+    </div>
+    <label class="prop-label">Content</label><textarea id="txt-content" rows="3" oninput="updateSelectedText()"></textarea>
+    <label class="prop-label">Font Size (px)</label><input type="number" id="txt-size" value="72" min="8" max="300" oninput="updateSelectedText()">
+    <label class="prop-label">Font Family</label>
+    <select id="txt-font" onchange="updateSelectedText()">
+      <option value="'Arial Black',Impact,sans-serif">Impact / Arial Black</option>
+      <option value="Georgia,serif">Georgia</option>
+      <option value="'Times New Roman',serif">Times New Roman</option>
+      <option value="'Courier New',monospace">Courier New</option>
+      <option value="Verdana,sans-serif">Verdana</option>
+      <option value="Tahoma,sans-serif">Tahoma</option>
+      <option value="'Dancing Script',cursive">Dancing Script (Cursive)</option>
+      <option value="'Great Vibes',cursive">Great Vibes (Cursive)</option>
+      <option value="'Pacifico',cursive">Pacifico</option>
+    </select>
+    <div class="row">
+      <div><label class="prop-label">Color</label><div class="color-row">
+      <input type="color" id="txt-color" value="#ffffff" oninput="onColorChange('txt-color')">
+      <input type="text" class="color-hex" id="txt-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('txt-color')" onblur="onHexBlur('txt-color')">
+      <input type="text" class="color-rgb" id="txt-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('txt-color')" onblur="onRgbBlur('txt-color')">
+    </div></div>
+      <div><label class="prop-label">Weight</label>
+        <select id="txt-weight" onchange="updateSelectedText()">
+          <option value="400">Normal</option><option value="700" selected>Bold</option><option value="900">Black</option>
+        </select>
+      </div>
+    </div>
+    <label class="prop-label">Style</label>
+    <select id="txt-style" onchange="updateSelectedText()"><option value="normal">Normal</option><option value="italic">Italic</option></select>
+    <label class="prop-label">Effect</label>
+    <select id="txt-fx" onchange="updateSelectedText()">
+      <option value="">None</option><option value="fx-shadow" selected>Drop Shadow</option>
+      <option value="fx-heavy-shadow">Heavy Shadow</option><option value="fx-outline">Outline</option><option value="fx-glow">Glow</option>
+    </select>
+    <label class="prop-label">Letter Spacing (px)</label><input type="number" id="txt-spacing" value="-2" min="-10" max="30" oninput="updateSelectedText()">
+    <button class="panel-btn danger" onclick="deleteSelected()">&#128465; Delete Text Box</button>
+    </div>
+  </div>
+
+  <!-- CENTER WIDGET PROPS -->
+  <div id="cw-props-panel" class="panel-block">
+    <div class="section-title" onclick="toggleSection('sec_cw')">&#9654; Center Widget</div>
+    <div class="panel-body" id="sec_cw">
+    <div id="cw-props-type-text" style="display:none;">
+      <label class="prop-label">Text</label><textarea id="cw-text-input" rows="3" oninput="updateCWText()"></textarea>
+      <div class="row">
+        <div><label class="prop-label">Size (px)</label><input type="number" id="cw-font-size" value="22" min="8" max="200" oninput="updateCWText()"></div>
+        <div><label class="prop-label">Color</label><div class="color-row">
+      <input type="color" id="cw-font-color" value="#ffffff" oninput="onColorChange('cw-font-color')">
+      <input type="text" class="color-hex" id="cw-font-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('cw-font-color')" onblur="onHexBlur('cw-font-color')">
+      <input type="text" class="color-rgb" id="cw-font-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('cw-font-color')" onblur="onRgbBlur('cw-font-color')">
+    </div></div>
+      </div>
+      <label class="prop-label">Font</label>
+      <select id="cw-font-family" onchange="updateCWText()">
+        <option value="'Arial Black',Impact,sans-serif">Impact / Arial Black</option>
+        <option value="Georgia,serif">Georgia</option>
+        <option value="Verdana,sans-serif">Verdana</option>
+        <option value="Tahoma,sans-serif">Tahoma</option>
+        <option value="'Courier New',monospace">Courier New</option>
+      </select>
+      <div class="row" style="margin-bottom:8px;">
+        <label style="font-size:12px;color:#cde;cursor:pointer;display:flex;align-items:center;gap:5px;">
+          <input type="checkbox" id="cw-font-bold" checked onchange="updateCWText()"> Bold
+        </label>
+      </div>
+    </div>
+    <div id="cw-props-type-img" style="display:none;">
+      <button class="panel-btn" onclick="triggerCenterImage()">&#128247; Replace Image</button>
+      <label class="prop-label">Object Fit</label>
+      <select onchange="document.getElementById('cw-img').style.objectFit=this.value">
+        <option value="contain">Contain</option><option value="cover">Cover</option><option value="fill">Fill</option>
+      </select>
+    </div>
+    <div id="cw-props-type-qr" style="display:none;">
+      <label class="prop-label">QR Source</label>
+      <div class="row" style="margin-bottom:8px;">
+        <div class="mode-btn active" id="qr-src-generate" onclick="setQRSource('generate')">&#9889; Generate</div>
+        <div class="mode-btn" id="qr-src-upload" onclick="setQRSource('upload')">&#128247; Upload Image</div>
+      </div>
+      <div id="qr-generate-opts">
+        <label class="prop-label">URL / Text</label>
+        <input type="text" id="cw-qr-url" value="https://michiganmortgagepro.com">
+        <button class="panel-btn" onclick="updateQR()">&#8635; Regenerate QR</button>
+      </div>
+      <div id="qr-upload-opts" style="display:none;">
+        <button class="panel-btn" onclick="triggerQRImageUpload()">&#128228; Upload QR Image</button>
+        <p class="hint">Upload your own QR code image (PNG/JPG)</p>
+      </div>
+      <div style="border-top:1px solid #2a4a6e;margin:8px 0 6px;"></div>
+      <label class="prop-label">Caption Text</label>
+      <input type="text" id="cw-qr-caption-input" placeholder="e.g. Scan to apply!" oninput="updateQRCaption()">
+      <label class="prop-label">Caption Size (px)</label>
+      <input type="number" id="cw-qr-caption-size" value="13" min="8" max="48" oninput="updateQRCaption()">
+      <label class="prop-label">Caption Color</label>
+      <div class="color-row">
+        <input type="color" id="cw-qr-caption-color" value="#ffffff" oninput="onColorChange('cw-qr-caption-color')">
+        <input type="text" class="color-hex" id="cw-qr-caption-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('cw-qr-caption-color')" onblur="onHexBlur('cw-qr-caption-color')">
+        <input type="text" class="color-rgb" id="cw-qr-caption-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('cw-qr-caption-color')" onblur="onRgbBlur('cw-qr-caption-color')">
+      </div>
+    </div>
+    <div style="border-top:1px solid #2a4a6e;margin:8px 0 6px;"></div>
+    <label class="prop-label">Width (px)</label><input type="number" id="cw-width-input" min="20" max="400" oninput="cw.w=Math.max(20,+this.value||20);applyCWDom()">
+    <label class="prop-label">Height (px)</label><input type="number" id="cw-height-input" min="20" max="400" oninput="cw.h=Math.max(20,+this.value||20);applyCWDom()">
+    <button class="panel-btn" onclick="cwCenterInPanel();applyCWDom()">&#8857; Re-center</button>
+    <button class="panel-btn danger" onclick="removeCenterWidget()">&#128465; Remove Widget</button>
+    </div>
+  </div>
+
+  <!-- TOP BANNER CONTROLS -->
+  <div class="panel-block" id="top-bar-panel">
+    <div class="section-title" onclick="toggleSection('sec_topbar')">&#9650; Top Banner</div>
+    <div class="panel-body" id="sec_topbar">
+    <div class="row" style="align-items:center;margin-bottom:10px;">
+      <label style="font-size:12px;color:#cde;flex:1;">Show Banner</label>
+      <label class="toggle-sw">
+        <input type="checkbox" id="top-bar-toggle" onchange="toggleTopBar(this.checked)">
+        <span class="toggle-sl"></span>
+      </label>
+    </div>
+    <label class="prop-label">Banner Text</label>
+    <input type="text" id="top-bar-text-input" value="Michigan Mortgage Pro" oninput="updateTopBarText(this.value)">
+    <label class="prop-label">Font Size (px)</label>
+    <input type="number" id="top-bar-font-size" value="28" min="10" max="120" oninput="updateTopBarFontSize(this.value)">
+    <label class="prop-label">Text Color</label>
+    <div class="color-row">
+      <input type="color" id="top-bar-text-color" value="#ffffff" oninput="onColorChange('top-bar-text-color')">
+      <input type="text" class="color-hex" id="top-bar-text-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('top-bar-text-color')" onblur="onHexBlur('top-bar-text-color')">
+      <input type="text" class="color-rgb" id="top-bar-text-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('top-bar-text-color')" onblur="onRgbBlur('top-bar-text-color')">
+    </div>
+    <label class="prop-label">Banner Color</label>
+    <div class="color-row">
+      <input type="color" id="top-bar-bg-color" value="#ffffff" oninput="onColorChange('top-bar-bg-color')">
+      <input type="text" class="color-hex" id="top-bar-bg-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('top-bar-bg-color')" onblur="onHexBlur('top-bar-bg-color')">
+      <input type="text" class="color-rgb" id="top-bar-bg-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('top-bar-bg-color')" onblur="onRgbBlur('top-bar-bg-color')">
+    </div>
+    <label class="prop-label">Opacity</label>
+    <input type="range" id="top-bar-opacity" min="20" max="100" value="88" oninput="updateTopBarBgColor()" style="width:100%;margin-bottom:2px;">
+    <span id="top-bar-opacity-val" style="font-size:11px;color:#9ab8d8;">88%</span>
+    <label class="prop-label">Height (px)</label>
+    <input type="number" id="top-bar-height" value="120" min="40" max="400" oninput="updateTopBarHeight(this.value)">
+    <p class="hint">Banner is locked to the top edge. Drag the bottom edge on the canvas to resize height.</p>
+    <label class="prop-label">Font Family</label>
+    <select id="top-bar-font-family" onchange="updateTopBarFontFamily(this.value)" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="'Segoe UI',sans-serif">Segoe UI (Default)</option>
+      <option value="'Arial Black',Impact,sans-serif">Impact / Arial Black</option>
+      <option value="Georgia,serif">Georgia</option>
+      <option value="'Dancing Script',cursive">Dancing Script (Cursive)</option>
+      <option value="'Great Vibes',cursive">Great Vibes (Cursive)</option>
+      <option value="Verdana,sans-serif">Verdana</option>
+    </select>
+    </div>
+  </div>
+
+  <!-- GOLD BANNER CONTROLS -->
+  <div class="panel-block" id="gold-banner-panel">
+    <div class="section-title" onclick="toggleSection('sec_gold')">&#9670; Gold Banner</div>
+    <div class="panel-body" id="sec_gold">
+    <div class="row" style="align-items:center;margin-bottom:10px;">
+      <label style="font-size:12px;color:#cde;flex:1;">Show Banner</label>
+      <label class="toggle-sw">
+        <input type="checkbox" id="gold-toggle" onchange="toggleGoldBanner(this.checked)">
+        <span class="toggle-sl"></span>
+      </label>
+    </div>
+    <label class="prop-label">Text</label>
+    <input type="text" id="gold-text-input" value="Congratulations!" oninput="updateGoldText(this.value)">
+    <label class="prop-label">Font Size (px)</label>
+    <input type="number" id="gold-font-size" value="48" min="12" max="120" oninput="updateGoldFontSize(this.value)">
+    <label class="prop-label">Text Color</label>
+    <div class="color-row">
+      <input type="color" id="gold-text-color" value="#ffffff" oninput="onColorChange('gold-text-color')">
+      <input type="text" class="color-hex" id="gold-text-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('gold-text-color')" onblur="onHexBlur('gold-text-color')">
+      <input type="text" class="color-rgb" id="gold-text-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('gold-text-color')" onblur="onRgbBlur('gold-text-color')">
+    </div>
+    <label class="prop-label">Banner Color</label>
+    <div class="color-row">
+      <input type="color" id="gold-banner-color" value="#ffffff" oninput="onColorChange('gold-banner-color')">
+      <input type="text" class="color-hex" id="gold-banner-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('gold-banner-color')" onblur="onHexBlur('gold-banner-color')">
+      <input type="text" class="color-rgb" id="gold-banner-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('gold-banner-color')" onblur="onRgbBlur('gold-banner-color')">
+    </div>
+    <label class="prop-label">Banner Height (px)</label>
+    <input type="number" id="gold-height" value="100" min="40" max="250" oninput="updateGoldHeight(this.value)">
+    <label class="prop-label">Vertical Position</label>
+    <input type="range" id="gold-vpos" min="160" max="500" value="220" oninput="updateGoldVPos(this.value)" style="width:100%;margin-bottom:2px;">
+    <label class="prop-label">Curve Depth</label>
+    <input type="range" id="gold-curve" min="0" max="90" value="40" oninput="updateGoldCurve(this.value)" style="width:100%;margin-bottom:4px;">
+    <label class="prop-label">Font Style</label>
+    <select id="gold-font-family" onchange="updateGoldFontFamily(this.value)" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="'Dancing Script','Brush Script MT',cursive">Dancing Script (Cursive)</option>
+      <option value="'Great Vibes',cursive">Great Vibes (Flowing Cursive)</option>
+      <option value="'Pacifico',cursive">Pacifico (Rounded Cursive)</option>
+      <option value="'Georgia',serif">Georgia (Serif)</option>
+      <option value="'Arial Black',Impact,sans-serif">Impact (Bold Sans)</option>
+      <option value="'Verdana',sans-serif">Verdana (Clean Sans)</option>
+      <option value="'Courier New',monospace">Courier New (Mono)</option>
+    </select>
+    <label class="prop-label">Text Weight</label>
+    <select id="gold-font-weight" onchange="updateGoldFontWeight(this.value)" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="400">Regular</option>
+      <option value="700" selected>Bold</option>
+      <option value="900">Extra Bold</option>
+    </select>
+    </div>
+  </div>
+
+  <!-- POSTER FRAME CONTROLS -->
+  <div class="panel-block" id="frame-panel">
+    <div class="section-title" onclick="toggleSection('sec_frame')">&#9645; Poster Frame</div>
+    <div class="panel-body" id="sec_frame">
+    <div class="row" style="align-items:center;margin-bottom:10px;">
+      <label style="font-size:12px;color:#cde;flex:1;">Show Frame</label>
+      <label class="toggle-sw">
+        <input type="checkbox" id="frame-toggle" onchange="toggleFrame(this.checked)">
+        <span class="toggle-sl"></span>
+      </label>
+    </div>
+    <label class="prop-label">Color</label>
+    <div class="color-row">
+      <input type="color" id="frame-color" value="#ffffff" oninput="onColorChange('frame-color')">
+      <input type="text" class="color-hex" id="frame-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('frame-color')" onblur="onHexBlur('frame-color')">
+      <input type="text" class="color-rgb" id="frame-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('frame-color')" onblur="onRgbBlur('frame-color')">
+    </div>
+    <label class="prop-label">Thickness (px)</label>
+    <input type="range" id="frame-thickness" min="2" max="80" value="12" oninput="updateFrame();document.getElementById('frame-thickness-val').textContent=this.value+'px'">
+    <span id="frame-thickness-val" style="font-size:11px;color:#9ab8d8;">12px</span>
+    <label class="prop-label">Bottom stops at</label>
+    <select id="frame-stop" onchange="updateFrame()" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="260">Top of blue banner (default)</option>
+      <option value="0">Bottom of poster (full frame)</option>
+      <option value="320">Above photo circles</option>
+      <option value="360">Above gold banner</option>
+    </select>
+    <label class="prop-label">Style</label>
+    <select id="frame-style" onchange="updateFrame()" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="solid">Solid</option>
+      <option value="double">Double line</option>
+      <option value="dashed">Dashed</option>
+    </select>
+    <label class="prop-label">Layer position</label>
+    <select id="frame-layer" onchange="updateFrame()" style="width:100%;background:#0f3460;border:1px solid #2a5a90;color:#eee;padding:5px 7px;border-radius:4px;font-size:12px;margin-bottom:6px;">
+      <option value="under">Under gold banner (default)</option>
+      <option value="over">Over gold banner</option>
+    </select>
+    </div>
+  </div>
+
+  <!-- BLUE BANNER COLOR -->
+  <div class="panel-block" id="banner-color-panel">
+    <div class="section-title" onclick="toggleSection('sec_bottombanner')">&#9646; Bottom Banner</div>
+    <div class="panel-body" id="sec_bottombanner">
+    <label class="prop-label">Banner Color</label>
+    <div class="color-row">
+      <input type="color" id="banner-bg-color" value="#ffffff" oninput="onColorChange('banner-bg-color')">
+      <input type="text" class="color-hex" id="banner-bg-color-hex" placeholder="#RRGGBB" maxlength="7" oninput="onHexInput('banner-bg-color')" onblur="onHexBlur('banner-bg-color')">
+      <input type="text" class="color-rgb" id="banner-bg-color-rgb" placeholder="r,g,b" maxlength="15" oninput="onRgbInput('banner-bg-color')" onblur="onRgbBlur('banner-bg-color')">
+    </div>
+    <label class="prop-label">Banner Opacity</label>
+    <input type="range" id="banner-opacity" min="50" max="100" value="88" oninput="updateBannerColor()" style="width:100%;margin-bottom:2px;">
+    <span id="banner-opacity-val" style="font-size:11px;color:#9ab8d8;">88%</span>
+    </div>
+  </div>
+
+  <!-- CONTACT LEFT -->
+  <div class="contact-section">
+    <div class="section-title" onclick="toggleSection('sec_contactL')">&#128100; Contact &ndash; Left</div>
+    <div class="panel-body" id="sec_contactL">
+    <button class="panel-btn" onclick="triggerPhotoUpload('left')">&#128247; Upload Photo</button>
+    <label class="prop-label">Name</label><input type="text" id="left-name" value="First and Last Name" oninput="syncContact('left')">
+    <label class="prop-label">Title</label><input type="text" id="left-title" value="REALTOR&reg;" oninput="syncContact('left')">
+    <label class="prop-label">Phone</label><input type="text" id="left-phone" value="(586) 555-5555" oninput="syncContact('left')">
+    <label class="prop-label">Email</label><input type="text" id="left-email" value="email&#64;monzogroup.com" oninput="syncContact('left')">
+    <label class="prop-label">Address 1</label><input type="text" id="left-addr1" value="235 N. Groesbeck Hwy." oninput="syncContact('left')">
+    <label class="prop-label">Address 2</label><input type="text" id="left-addr2" value="Mount Clemens, MI 48043" oninput="syncContact('left')">
+    <div class="row" style="align-items:center;margin-top:8px;">
+      <label style="font-size:12px;color:#cde;flex:1;">Black Text Outline</label>
+      <label class="toggle-sw"><input type="checkbox" id="left-outline" onchange="toggleContactOutline('left',this.checked)"><span class="toggle-sl"></span></label>
+    </div>
+    </div>
+  </div>
+
+  <!-- CONTACT RIGHT -->
+  <div class="contact-section">
+    <div class="section-title" onclick="toggleSection('sec_contactR')">&#128100; Contact &ndash; Right</div>
+    <div class="panel-body" id="sec_contactR">
+    <button class="panel-btn" onclick="triggerPhotoUpload('right')">&#128247; Upload Photo</button>
+    <label class="prop-label">Name</label><input type="text" id="right-name" value="Joseph Murray" oninput="syncContact('right')">
+    <label class="prop-label">Title</label><input type="text" id="right-title" value="Broker, Michigan Mortgage Pro" oninput="syncContact('right')">
+    <label class="prop-label">Phone</label><input type="text" id="right-phone" value="586-210-3077 | 248-228-4843" oninput="syncContact('right')">
+    <label class="prop-label">Email</label><input type="text" id="right-email" value="joe&#64;michiganmortgagepro.com" oninput="syncContact('right')">
+    <label class="prop-label">Extra 1</label><input type="text" id="right-extra1" value="NMLS#: 1698513" oninput="syncContact('right')">
+    <label class="prop-label">Extra 2</label><input type="text" id="right-extra2" value="Company NMLS#: 2566773" oninput="syncContact('right')">
+    <div class="row" style="align-items:center;margin-top:8px;">
+      <label style="font-size:12px;color:#cde;flex:1;">Black Text Outline</label>
+      <label class="toggle-sw"><input type="checkbox" id="right-outline" onchange="toggleContactOutline('right',this.checked)"><span class="toggle-sl"></span></label>
+    </div>
+    </div>
+  </div>
+
+</div><!-- /panel -->
+
+<!-- CANVAS -->
+<div id="canvas-wrap">
+  <div id="poster-scaler">
+    <div id="poster">
+
+      <div id="bg-container">
+        <img id="bg-img" alt="" draggable="false">
+        <div class="rh bg-rh" data-d="nw"></div><div class="rh bg-rh" data-d="n"></div>
+        <div class="rh bg-rh" data-d="ne"></div><div class="rh bg-rh" data-d="e"></div>
+        <div class="rh bg-rh" data-d="se"></div><div class="rh bg-rh" data-d="s"></div>
+        <div class="rh bg-rh" data-d="sw"></div><div class="rh bg-rh" data-d="w"></div>
+      </div>
+
+      <div id="bg-toolbar" class="float-toolbar">
+        <button onclick="fitBgToCanvas()">Fit</button>
+        <button onclick="fillBgToCanvas()">Fill</button>
+        <button onclick="centerBg()">Center</button>
+        <div class="ft-sep"></div>
+        <button onclick="startBgCrop()">&#9986; Crop</button>
+        <div class="ft-sep"></div>
+        <button onclick="removeBg()" style="background:#8b0000;border-color:#c00;">Remove</button>
+      </div>
+
+      <!-- BG CROP OVERLAY -->
+      <div id="bg-crop-overlay">
+        <div class="bg-crop-rh" data-d="nw"></div>
+        <div class="bg-crop-rh" data-d="n"></div>
+        <div class="bg-crop-rh" data-d="ne"></div>
+        <div class="bg-crop-rh" data-d="e"></div>
+        <div class="bg-crop-rh" data-d="se"></div>
+        <div class="bg-crop-rh" data-d="s"></div>
+        <div class="bg-crop-rh" data-d="sw"></div>
+        <div class="bg-crop-rh" data-d="w"></div>
+      </div>
+      <div id="bg-crop-toolbar">
+        <button onclick="applyBgCrop()">&#10003; Apply Crop</button>
+        <button onclick="resetBgCrop()">&#8635; Reset</button>
+        <button class="danger" onclick="cancelBgCrop()">&#10005; Cancel</button>
+      </div>
+
+      <div id="overlay"></div>
+
+      <div id="logo-placeholder-box" onclick="triggerLogoUpload()">+ Add Logo</div>
+
+      <div id="logo-container">
+        <div id="logo-inner">
+          <img id="logo-img" alt="logo" draggable="false">
+          <div class="rh crop-rh" data-d="nw"></div><div class="rh crop-rh" data-d="n"></div>
+          <div class="rh crop-rh" data-d="ne"></div><div class="rh crop-rh" data-d="e"></div>
+          <div class="rh crop-rh" data-d="se"></div><div class="rh crop-rh" data-d="s"></div>
+          <div class="rh crop-rh" data-d="sw"></div><div class="rh crop-rh" data-d="w"></div>
+        </div>
+        <div class="rh logo-rh" data-d="nw"></div><div class="rh logo-rh" data-d="n"></div>
+        <div class="rh logo-rh" data-d="ne"></div><div class="rh logo-rh" data-d="e"></div>
+        <div class="rh logo-rh" data-d="se"></div><div class="rh logo-rh" data-d="s"></div>
+        <div class="rh logo-rh" data-d="sw"></div><div class="rh logo-rh" data-d="w"></div>
+      </div>
+
+      <div id="logo-toolbar" class="float-toolbar">
+        <span class="ft-label">Logo:</span>
+        <button onclick="setLogoMode('move')"   id="tb-mode-move">&#9995; Move</button>
+        <button onclick="setLogoMode('pan')"    id="tb-mode-pan">&#128400; Pan</button>
+        <button onclick="setLogoMode('resize')" id="tb-mode-resize">&#8596; Resize</button>
+        <button onclick="setLogoMode('crop')"   id="tb-mode-crop">&#9986; Crop</button>
+        <div class="ft-sep"></div>
+        <button onclick="logoFillWindow()">Fill</button>
+        <button onclick="logoFitToWindow()">Fit</button>
+        <div class="ft-sep"></div>
+        <button onclick="removeLogo()" style="background:#8b0000;border-color:#c00;">Remove</button>
+      </div>
+
+      <!-- GOLD CURVED BANNER -->
+      <!-- TOP BANNER -->
+      <div id="top-bar">
+        <div id="top-bar-text" contenteditable="true" style="color:#fff;font-size:28px;font-weight:700;text-align:center;padding:0 40px;width:100%;outline:none;text-shadow:1px 2px 6px rgba(0,0,0,.4);font-family:'Segoe UI',sans-serif;">Michigan Mortgage Pro</div>
+      </div>
+
+      <div id="gold-banner">
+        <!--
+          SVG coordinate system: 0,0 = top-left of this div
+          This div is positioned bottom:220px (sits flush on top of blue bar), height:280px
+          So SVG y=280 = exact top edge of blue bar
+          Photo circles: top=-117px from card top → in SVG coords y = 280-117 = 163
+          Circle height 155px → circle bottom in SVG y = 163+155 = 318 (into blue bar, clipped)
+          Arch peaks at SVG y≈60 (well above circles at 163)
+          Text hollow dips to SVG y≈230 (50px above bottom of this div)
+        -->
+        <svg id="gold-svg" viewBox="0 0 1080 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%"   stop-color="#FFE066" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#B8820A" stop-opacity="0.3"/>
+            </linearGradient>
+          </defs>
+          <!-- MAIN GOLD FILL: flat bottom, curved top -->
+          <path id="gold-main-path" d="M0,0 Q540,40 1080,0 L1080,100 L0,100 Z" fill="#D4A017"/>
+          <!-- HIGHLIGHT OVERLAY -->
+          <path d="M0,0 Q540,40 1080,0 L1080,100 L0,100 Z" fill="url(#goldGrad)"/>
+          <!-- TOP CURVED EDGE LINE -->
+          <path id="gold-edge-path" d="M0,0 Q540,40 1080,0" fill="none" stroke="#FFE87A" stroke-width="4" opacity="0.85"/>
+          <!-- BOTTOM FLAT EDGE LINE -->
+          <line x1="0" y1="100" x2="1080" y2="100" stroke="#9A6A00" stroke-width="3"/>
+        </svg>
+        <div id="gold-banner-text">
+          <span id="gold-text-span" contenteditable="true">Congratulations!</span>
+        </div>
+      </div>
+
+      <!-- POSTER FRAME (left, top, right only — stops at blue bar) -->
+      <div id="poster-frame">
+        <div id="frame-top"></div>
+        <div id="frame-left"></div>
+        <div id="frame-right"></div>
+      </div>
+
+      <!-- BOTTOM BAR -->
+      <div id="bottom-bar">
+        <div class="contact-card" id="card-left">
+          <div class="contact-photo-wrap" id="photo-wrap-left" onclick="triggerPhotoUpload('left')">
+            <img id="photo-left" alt=""><div class="photo-placeholder">+ Photo</div>
+          </div>
+          <div class="contact-name"    id="disp-left-name"    contenteditable="true">First and Last Name</div>
+          <div class="contact-title"   id="disp-left-title"   contenteditable="true">REALTOR&reg;</div>
+          <div class="contact-details" id="disp-left-details">(586) 555-5555<br>&#x65;&#x6d;&#x61;&#x69;&#x6c;&#x40;&#x6d;&#x6f;&#x6e;&#x7a;&#x6f;&#x67;&#x72;&#x6f;&#x75;&#x70;&#x2e;&#x63;&#x6f;&#x6d;<br>235 N. Groesbeck Hwy.<br>Mount Clemens, MI 48043</div>
+        </div>
+
+        <!-- CENTER PANEL -->
+        <div id="center-panel">
+          <div id="center-add-btn" onclick="showCenterMenu()">+ Add<br>Text / Image<br>QR Code</div>
+          <div id="center-widget">
+            <div id="cw-text-content"></div>
+            <img id="cw-img" alt="" draggable="false">
+            <div id="cw-qr-wrap">
+              <div id="cw-qr"></div>
+              <div id="cw-qr-caption"></div>
+            </div>
+            <div class="cw-rh" data-d="nw"></div><div class="cw-rh" data-d="n"></div>
+            <div class="cw-rh" data-d="ne"></div><div class="cw-rh" data-d="e"></div>
+            <div class="cw-rh" data-d="se"></div><div class="cw-rh" data-d="s"></div>
+            <div class="cw-rh" data-d="sw"></div><div class="cw-rh" data-d="w"></div>
+          </div>
+        </div>
+
+        <div class="contact-card right" id="card-right">
+          <div class="contact-photo-wrap" id="photo-wrap-right" onclick="triggerPhotoUpload('right')">
+            <img id="photo-right" alt=""><div class="photo-placeholder">+ Photo</div>
+          </div>
+          <div class="contact-name"    id="disp-right-name"   contenteditable="true">Joseph Murray</div>
+          <div class="contact-title"   id="disp-right-title"  contenteditable="true">Broker, Michigan Mortgage Pro</div>
+          <div class="contact-details" id="disp-right-details">586-210-3077 | 248-228-4843<br>&#x6a;&#x6f;&#x65;&#x40;&#x6d;&#x69;&#x63;&#x68;&#x69;&#x67;&#x61;&#x6e;&#x6d;&#x6f;&#x72;&#x74;&#x67;&#x61;&#x67;&#x65;&#x70;&#x72;&#x6f;&#x2e;&#x63;&#x6f;&#x6d;<br>NMLS#: 1698513<br>Company NMLS#: 2566773</div>
+        </div>
+      </div>
+
+    </div><!-- /poster -->
+  </div>
+</div>
+
+<!-- SYMBOL / EMOJI PICKER MODAL -->
+<div id="symbol-modal">
+  <div id="symbol-box">
+    <div id="symbol-header">
+      <h2>&#127381; Symbol &amp; Emoji Library</h2>
+      <input id="symbol-search" type="text" placeholder="Search symbols..." oninput="filterSymbols(this.value)">
+      <button id="symbol-close" onclick="closeSymbolPicker()">&#10005;</button>
+    </div>
+    <div id="symbol-tabs">
+      <div class="sym-tab active" onclick="showSymCat('mortgage')">🏠 Mortgage</div>
+      <div class="sym-tab" onclick="showSymCat('stars')">⭐ Stars/Reviews</div>
+      <div class="sym-tab" onclick="showSymCat('emoji')">😀 Emoji</div>
+      <div class="sym-tab" onclick="showSymCat('arrows')">➡ Arrows</div>
+      <div class="sym-tab" onclick="showSymCat('shapes')">◆ Shapes</div>
+      <div class="sym-tab" onclick="showSymCat('currency')">💲 Currency</div>
+      <div class="sym-tab" onclick="showSymCat('hands')">👍 Hands/People</div>
+      <div class="sym-tab" onclick="showSymCat('nature')">🌟 Nature/Sky</div>
+      <div class="sym-tab" onclick="showSymCat('ascii')">ASCII Art</div>
+      <div class="sym-tab" onclick="showSymCat('all')">All</div>
+    </div>
+    <div id="symbol-grid"></div>
+    <div id="symbol-footer">
+      <div id="symbol-preview">Click a symbol to preview</div>
+      <div id="symbol-size-row">
+        Size: <input id="symbol-size" type="number" value="96" min="12" max="400">px
+      </div>
+      <button id="symbol-insert-btn" onclick="insertSymbolAsTextBox()">&#10133; Add to Poster</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- file inputs -->
+<input type="file" id="bg-upload"          accept="image/*" style="display:none" onchange="loadBg(event)">
+<input type="file" id="logo-upload"        accept="image/*" style="display:none" onchange="loadLogo(event)">
+<input type="file" id="center-img-upload"  accept="image/*" style="display:none" onchange="loadCenterImage(event)">
+<input type="file" id="qr-img-upload" accept="image/*" style="display:none" onchange="loadQRImage(event)">
+<input type="file" id="photo-upload-left"  accept="image/*" style="display:none" onchange="loadPhoto(event,'left')">
+<input type="file" id="photo-upload-right" accept="image/*" style="display:none" onchange="loadPhoto(event,'right')">
+
+<script>
+'use strict';
+
+// ── POSTER SCALING ──────────────────────────────
+let pScale=1, canvasW=1080, canvasH=1080, canvasLabel='FB_Post_Square';
+
+function scalePoster(){
+  const wrap=document.getElementById('canvas-wrap');
+  const s=document.getElementById('poster-scaler');
+  const aw=wrap.clientWidth-40, ah=wrap.clientHeight-40;
+  pScale=Math.min(aw/canvasW,ah/canvasH,1);
+  s.style.transform='scale('+pScale+')';
+  s.style.width=canvasW+'px'; s.style.height=canvasH+'px';
+  wrap.style.minHeight=(canvasH*pScale+40)+'px';
+}
+window.addEventListener('resize',scalePoster);
+
+// ── CANVAS PRESETS ──────────────────────────────
+function applyCanvasPreset(){
+  const sel=document.getElementById('canvas-preset');
+  const val=sel.value;
+  if(val==='custom'){document.getElementById('custom-modal').style.display='flex';return;}
+  const p=val.split(',');
+  canvasW=+p[0]; canvasH=+p[1]; canvasLabel=p[2]||'post';
+  resizePoster();
+}
+function applyCustomSize(){
+  canvasW=+document.getElementById('custom-w').value||1080;
+  canvasH=+document.getElementById('custom-h').value||1080;
+  canvasLabel='Custom_'+canvasW+'x'+canvasH;
+  document.getElementById('custom-modal').style.display='none';
+  const sel=document.getElementById('canvas-preset');
+  let opt=document.getElementById('opt-custom-val');
+  if(!opt){opt=document.createElement('option');opt.id='opt-custom-val';sel.appendChild(opt);}
+  opt.value=canvasW+','+canvasH+','+canvasLabel; opt.textContent='Custom '+canvasW+'x'+canvasH;
+  sel.value=opt.value;
+  resizePoster();
+}
+function cancelCustomSize(){document.getElementById('custom-modal').style.display='none';}
+function resizePoster(){
+  const p=document.getElementById('poster'),s=document.getElementById('poster-scaler');
+  p.style.width=canvasW+'px'; p.style.height=canvasH+'px';
+  s.style.width=canvasW+'px'; s.style.height=canvasH+'px';
+  document.getElementById('canvas-size-label').textContent=canvasW+'x'+canvasH;
+  scalePoster();
+}
+
+// ── BACKGROUND ──────────────────────────────────
+const bg={x:0,y:0,w:1080,h:1080,nw:0,nh:0};
+let bgSel=false;
+
+function triggerBgUpload(){document.getElementById('bg-upload').click();}
+function loadBg(e){
+  const file=e.target.files[0]; if(!file)return;
+  const img=document.getElementById('bg-img');
+  img.onload=()=>{bg.nw=img.naturalWidth;bg.nh=img.naturalHeight;fillBgToCanvas();document.getElementById('bg-container').style.display='block';selectBg();document.getElementById('bg-props-panel').style.display='block';};
+  img.src=URL.createObjectURL(file); e.target.value='';
+}
+function removeBg(){
+  document.getElementById('bg-img').src='';
+  document.getElementById('bg-container').style.display='none';
+  document.getElementById('bg-container').classList.remove('bg-sel');
+  document.getElementById('bg-toolbar').classList.remove('visible');
+  document.getElementById('bg-props-panel').style.display='none';
+  bgSel=false;
+}
+function applyBgDOM(){
+  const c=document.getElementById('bg-container');
+  c.style.left=bg.x+'px';c.style.top=bg.y+'px';c.style.width=bg.w+'px';c.style.height=bg.h+'px';
+  document.getElementById('bg-x').value=Math.round(bg.x);document.getElementById('bg-y').value=Math.round(bg.y);
+  document.getElementById('bg-w').value=Math.round(bg.w);document.getElementById('bg-h').value=Math.round(bg.h);
+}
+function applyBgFromPanel(){
+  bg.x=+document.getElementById('bg-x').value||0; bg.y=+document.getElementById('bg-y').value||0;
+  bg.w=Math.max(50,+document.getElementById('bg-w').value||100); bg.h=Math.max(50,+document.getElementById('bg-h').value||100);
+  const c=document.getElementById('bg-container');
+  c.style.left=bg.x+'px';c.style.top=bg.y+'px';c.style.width=bg.w+'px';c.style.height=bg.h+'px';
+}
+function fitBgToCanvas(){if(!bg.nw)return;const r=Math.min(canvasW/bg.nw,canvasH/bg.nh);bg.w=bg.nw*r;bg.h=bg.nh*r;bg.x=(canvasW-bg.w)/2;bg.y=(canvasH-bg.h)/2;applyBgDOM();setBgScale(r);}
+function fillBgToCanvas(){if(!bg.nw)return;const r=Math.max(canvasW/bg.nw,canvasH/bg.nh);bg.w=bg.nw*r;bg.h=bg.nh*r;bg.x=(canvasW-bg.w)/2;bg.y=(canvasH-bg.h)/2;applyBgDOM();setBgScale(r);}
+function centerBg(){bg.x=(canvasW-bg.w)/2;bg.y=(canvasH-bg.h)/2;applyBgDOM();}
+function scaleBgSlider(){const p=+document.getElementById('bg-scale').value;document.getElementById('bg-scale-val').textContent=p;const r=p/100,cx=bg.x+bg.w/2,cy=bg.y+bg.h/2;bg.w=bg.nw*r;bg.h=bg.nh*r;bg.x=cx-bg.w/2;bg.y=cy-bg.h/2;applyBgDOM();}
+function setBgScale(r){const p=Math.round(r*100);document.getElementById('bg-scale').value=p;document.getElementById('bg-scale-val').textContent=p;}
+function applyBgFilters(){
+  const br=document.getElementById('bg-bright').value,co=document.getElementById('bg-contrast').value,sa=document.getElementById('bg-saturate').value;
+  document.getElementById('bright-val').textContent=br;document.getElementById('contrast-val').textContent=co;document.getElementById('saturate-val').textContent=sa;
+  document.getElementById('bg-img').style.filter='brightness('+br+'%) contrast('+co+'%) saturate('+sa+'%)';
+}
+function selectBg(){deselectLogo();deselectTextBox();hideTextProps();bgSel=true;document.getElementById('bg-container').classList.add('bg-sel');document.getElementById('bg-toolbar').classList.add('visible');}
+function deselectBg(){bgSel=false;document.getElementById('bg-container').classList.remove('bg-sel');document.getElementById('bg-toolbar').classList.remove('visible');}
+
+(function(){
+  const cont=document.getElementById('bg-container');
+  if(!cont) return;
+  let mode=null,sx,sy,bx0,by0,bw0,bh0;
+  cont.addEventListener('mousedown',e=>{if(e.target.classList.contains('bg-rh'))return;mode='drag';sx=e.clientX;sy=e.clientY;bx0=bg.x;by0=bg.y;selectBg();e.stopPropagation();e.preventDefault();});
+  cont.querySelectorAll('.bg-rh').forEach(h=>{h.addEventListener('mousedown',e=>{mode=h.dataset.d;sx=e.clientX;sy=e.clientY;bx0=bg.x;by0=bg.y;bw0=bg.w;bh0=bg.h;selectBg();e.stopPropagation();e.preventDefault();});});
+  document.addEventListener('mousemove',e=>{if(!mode)return;const dx=(e.clientX-sx)/pScale,dy=(e.clientY-sy)/pScale;if(mode==='drag'){bg.x=bx0+dx;bg.y=by0+dy;}else{let nx=bx0,ny=by0,nw=bw0,nh=bh0,m=40;if(mode.includes('e'))nw=Math.max(m,bw0+dx);if(mode.includes('s'))nh=Math.max(m,bh0+dy);if(mode.includes('w')){nw=Math.max(m,bw0-dx);nx=bx0+(bw0-nw);}if(mode.includes('n')){nh=Math.max(m,bh0-dy);ny=by0+(bh0-nh);}bg.x=nx;bg.y=ny;bg.w=nw;bg.h=nh;}applyBgDOM();});
+  document.addEventListener('mouseup',()=>{mode=null;});
+})();
+
+// ── LOGO ────────────────────────────────────────
+const lc={x:840,y:20,w:220,h:100};
+const li={x:0,y:0,w:220,h:100,nw:0,nh:0};
+let logoMode='move',logoSel=false;
+
+function triggerLogoUpload(){document.getElementById('logo-upload').click();}
+function loadLogo(e){
+  const file=e.target.files[0];if(!file)return;
+  const img=document.getElementById('logo-img');
+  img.onload=()=>{li.nw=img.naturalWidth;li.nh=img.naturalHeight;const r=li.nw/li.nh;lc.w=Math.min(240,li.nw);lc.h=lc.w/r;lc.x=canvasW-lc.w-20;lc.y=20;li.x=0;li.y=0;li.w=lc.w;li.h=lc.h;applyLogoDOM();document.getElementById('logo-placeholder-box').style.display='none';document.getElementById('logo-container').style.display='block';selectLogo();document.getElementById('logo-props-panel').style.display='block';};
+  img.src=URL.createObjectURL(file);e.target.value='';
+}
+function removeLogo(){document.getElementById('logo-img').src='';document.getElementById('logo-container').style.display='none';document.getElementById('logo-container').classList.remove('logo-sel','logo-crop');document.getElementById('logo-toolbar').classList.remove('visible');document.getElementById('logo-placeholder-box').style.display='flex';document.getElementById('logo-props-panel').style.display='none';logoSel=false;}
+function applyLogoDOM(){
+  const cont=document.getElementById('logo-container'),inner=document.getElementById('logo-inner');
+  cont.style.left=lc.x+'px';cont.style.top=lc.y+'px';cont.style.width=lc.w+'px';cont.style.height=lc.h+'px';
+  inner.style.left=li.x+'px';inner.style.top=li.y+'px';inner.style.width=li.w+'px';inner.style.height=li.h+'px';
+  document.getElementById('logo-cx').value=Math.round(lc.x);document.getElementById('logo-cy').value=Math.round(lc.y);
+  document.getElementById('logo-cw').value=Math.round(lc.w);document.getElementById('logo-ch').value=Math.round(lc.h);
+  document.getElementById('logo-ix').value=Math.round(li.x);document.getElementById('logo-iy').value=Math.round(li.y);
+}
+function applyLogoFromPanel(){lc.x=+document.getElementById('logo-cx').value||0;lc.y=+document.getElementById('logo-cy').value||0;lc.w=Math.max(20,+document.getElementById('logo-cw').value||50);lc.h=Math.max(20,+document.getElementById('logo-ch').value||50);applyLogoDOM();}
+function applyLogoInnerFromPanel(){li.x=+document.getElementById('logo-ix').value||0;li.y=+document.getElementById('logo-iy').value||0;applyLogoDOM();}
+function scaleLogoSlider(){const p=+document.getElementById('logo-scale').value;document.getElementById('logo-scale-val').textContent=p;const r=p/100,cx=li.x+li.w/2,cy=li.y+li.h/2;li.w=li.nw*r;li.h=li.nh*r;li.x=cx-li.w/2;li.y=cy-li.h/2;applyLogoDOM();}
+function logoFitToWindow(){if(!li.nw)return;const r=Math.min(lc.w/li.nw,lc.h/li.nh);li.w=li.nw*r;li.h=li.nh*r;li.x=(lc.w-li.w)/2;li.y=(lc.h-li.h)/2;applyLogoDOM();document.getElementById('logo-scale').value=Math.round(r*100);document.getElementById('logo-scale-val').textContent=Math.round(r*100);}
+function logoFillWindow(){if(!li.nw)return;const r=Math.max(lc.w/li.nw,lc.h/li.nh);li.w=li.nw*r;li.h=li.nh*r;li.x=(lc.w-li.w)/2;li.y=(lc.h-li.h)/2;applyLogoDOM();document.getElementById('logo-scale').value=Math.round(r*100);document.getElementById('logo-scale-val').textContent=Math.round(r*100);}
+function logoCenterInner(){li.x=(lc.w-li.w)/2;li.y=(lc.h-li.h)/2;applyLogoDOM();}
+function applyLogoOpacity(){const v=document.getElementById('logo-opacity').value;document.getElementById('logo-opacity-val').textContent=v;document.getElementById('logo-container').style.opacity=v/100;}
+function selectLogo(){deselectBg();deselectTextBox();hideTextProps();logoSel=true;document.getElementById('logo-container').classList.add('logo-sel');document.getElementById('logo-toolbar').classList.add('visible');setLogoMode(logoMode);}
+function deselectLogo(){logoSel=false;document.getElementById('logo-container').classList.remove('logo-sel','logo-crop');document.getElementById('logo-toolbar').classList.remove('visible');}
+function setLogoMode(m){
+  logoMode=m;
+  ['move','pan','resize','crop'].forEach(n=>{const el=document.getElementById('mode-btn-'+n);if(el)el.classList.toggle('active',n===m);const b=document.getElementById('tb-mode-'+n);if(b){b.style.background=n===m?'#0a5a0a':'';b.style.borderColor=n===m?'#1a8a1a':'';}});
+  document.getElementById('logo-container').classList.toggle('logo-crop',m==='crop');
+  const cont=document.getElementById('logo-container');
+  if(m==='move')cont.style.cursor='move';else if(m==='pan')cont.style.cursor='grab';else if(m==='resize')cont.style.cursor='default';else cont.style.cursor='crosshair';
+}
+(function(){
+  const cont=document.getElementById('logo-container'),inner=document.getElementById('logo-inner');
+  if(!cont||!inner) return;
+  let mode=null,sx,sy,lx0,ly0,lw0,lh0,ix0,iy0,iw0,ih0;
+  cont.addEventListener('mousedown',e=>{if(e.target.classList.contains('logo-rh')||e.target.classList.contains('crop-rh'))return;if(logoMode==='move'){mode='lc-drag';sx=e.clientX;sy=e.clientY;lx0=lc.x;ly0=lc.y;}else if(logoMode==='pan'||logoMode==='crop'){mode='li-pan';sx=e.clientX;sy=e.clientY;ix0=li.x;iy0=li.y;}cont.style.cursor='grabbing';selectLogo();e.stopPropagation();e.preventDefault();});
+  cont.addEventListener('mouseup',()=>{if(logoMode==='pan')cont.style.cursor='grab';else if(logoMode==='move')cont.style.cursor='move';});
+  cont.querySelectorAll('.logo-rh').forEach(h=>{h.addEventListener('mousedown',e=>{mode='lc-resize-'+h.dataset.d;sx=e.clientX;sy=e.clientY;lx0=lc.x;ly0=lc.y;lw0=lc.w;lh0=lc.h;selectLogo();setLogoMode('resize');e.stopPropagation();e.preventDefault();});});
+  inner.querySelectorAll('.crop-rh').forEach(h=>{h.addEventListener('mousedown',e=>{mode='li-resize-'+h.dataset.d;sx=e.clientX;sy=e.clientY;ix0=li.x;iy0=li.y;iw0=li.w;ih0=li.h;selectLogo();setLogoMode('crop');e.stopPropagation();e.preventDefault();});});
+  document.addEventListener('mousemove',e=>{if(!mode)return;const dx=(e.clientX-sx)/pScale,dy=(e.clientY-sy)/pScale,m=40;if(mode==='lc-drag'){lc.x=lx0+dx;lc.y=ly0+dy;}else if(mode==='li-pan'){li.x=ix0+dx;li.y=iy0+dy;}else if(mode.startsWith('lc-resize-')){const d=mode.replace('lc-resize-','');let nx=lx0,ny=ly0,nw=lw0,nh=lh0;if(d.includes('e'))nw=Math.max(m,lw0+dx);if(d.includes('s'))nh=Math.max(m,lh0+dy);if(d.includes('w')){nw=Math.max(m,lw0-dx);nx=lx0+(lw0-nw);}if(d.includes('n')){nh=Math.max(m,lh0-dy);ny=ly0+(lh0-nh);}lc.x=nx;lc.y=ny;lc.w=nw;lc.h=nh;}else if(mode.startsWith('li-resize-')){const d=mode.replace('li-resize-','');let nx=ix0,ny=iy0,nw=iw0,nh=ih0;if(d.includes('e'))nw=Math.max(m,iw0+dx);if(d.includes('s'))nh=Math.max(m,ih0+dy);if(d.includes('w')){nw=Math.max(m,iw0-dx);nx=ix0+(iw0-nw);}if(d.includes('n')){nh=Math.max(m,ih0-dy);ny=iy0+(ih0-nh);}li.x=nx;li.y=ny;li.w=nw;li.h=nh;}applyLogoDOM();});
+  document.addEventListener('mouseup',()=>{mode=null;});
+})();
+
+// ── CONTACT PHOTOS & SYNC ───────────────────────
+function triggerPhotoUpload(s){document.getElementById('photo-upload-'+s).click();}
+function loadPhoto(e,s){const file=e.target.files[0];if(!file)return;const img=document.getElementById('photo-'+s);img.src=URL.createObjectURL(file);img.style.display='block';img.closest('.contact-photo-wrap').querySelector('.photo-placeholder').style.display='none';e.target.value='';}
+function syncContact(side){
+  if(side==='left'){
+    document.getElementById('disp-left-name').textContent=document.getElementById('left-name').value;
+    document.getElementById('disp-left-title').textContent=document.getElementById('left-title').value;
+    document.getElementById('disp-left-details').innerHTML=document.getElementById('left-phone').value+'<br>'+document.getElementById('left-email').value+'<br>'+document.getElementById('left-addr1').value+'<br>'+document.getElementById('left-addr2').value;
+  }else{
+    document.getElementById('disp-right-name').textContent=document.getElementById('right-name').value;
+    document.getElementById('disp-right-title').textContent=document.getElementById('right-title').value;
+    document.getElementById('disp-right-details').innerHTML=document.getElementById('right-phone').value+'<br>'+document.getElementById('right-email').value+'<br>'+document.getElementById('right-extra1').value+'<br>'+document.getElementById('right-extra2').value;
+  }
+}
+
+// ── TEXT BOXES ──────────────────────────────────
+let selectedBox=null,tbCount=0;
+function addTextBox(){
+  tbCount++;
+  const poster=document.getElementById('poster');
+  const box=document.createElement('div');
+  box.className='text-box';box.id='tb-'+tbCount;
+  box.style.left='80px';box.style.top='80px';box.style.width='600px';
+  const span=document.createElement('span');
+  span.textContent='Type your text here';
+  span.style.cssText="font-size:72px;font-family:'Arial Black',Impact,sans-serif;font-weight:900;color:#fff;letter-spacing:-2px;";
+  span.className='fx-shadow';
+  box.appendChild(span);
+  const rh=document.createElement('div');rh.className='tb-rh';box.appendChild(rh);
+  poster.appendChild(box);
+  makeDraggable(box,rh);
+  selectTextBox(box);
+}
+function selectTextBox(box){deselectBg();deselectLogo();deselectCW();deselectTextBox();selectedBox=box;box.classList.add('selected');loadTextProps(box);showTextProps();}
+function deselectTextBox(){if(selectedBox){selectedBox.classList.remove('selected');selectedBox=null;}}
+function showTextProps(){
+  const p=document.getElementById('props-panel');
+  p.style.display='block';
+  // Scroll the left panel so the text props are visible
+  setTimeout(()=>{
+    p.scrollIntoView({behavior:'smooth', block:'nearest'});
+    const ta=document.getElementById('txt-content');
+    if(ta){ ta.focus(); ta.select(); }
+  },60);
+}
+function hideTextProps(){document.getElementById('props-panel').style.display='none';}
+function loadTextProps(box){
+  const s=box.querySelector('span');
+  if(!s) return;
+  const ta = document.getElementById('txt-content');
+  ta.value = s.textContent || '';
+  document.getElementById('txt-size').value   = parseInt(s.style.fontSize) || 72;
+  // font family matching
+  const ff = s.style.fontFamily || "'Arial Black',Impact,sans-serif";
+  const fontSel = document.getElementById('txt-font');
+  let matched = false;
+  for(let o of fontSel.options){ if(o.value === ff){ fontSel.value=ff; matched=true; break; } }
+  if(!matched) fontSel.selectedIndex = 0;
+  const col = s.style.color;
+  document.getElementById('txt-color').value  = col ? rgbToHex(col) : '#ffffff';
+  document.getElementById('txt-weight').value = s.style.fontWeight || '700';
+  document.getElementById('txt-style').value  = s.style.fontStyle  || 'normal';
+  document.getElementById('txt-spacing').value= parseInt(s.style.letterSpacing) || -2;
+  const opts=['fx-shadow','fx-heavy-shadow','fx-outline','fx-glow'];
+  document.getElementById('txt-fx').value = opts.find(f=>s.classList.contains(f)) || '';
+}
+function applyPhrase(phrase){
+  const ta = document.getElementById('txt-content');
+  ta.value = phrase;
+  updateSelectedText();
+  ta.focus();
+}
+function updateSelectedText(){
+  if(!selectedBox)return;
+  const s=selectedBox.querySelector('span');
+  s.textContent=document.getElementById('txt-content').value;
+  s.style.fontSize=document.getElementById('txt-size').value+'px';
+  s.style.fontFamily=document.getElementById('txt-font').value;
+  s.style.color=document.getElementById('txt-color').value;
+  s.style.fontWeight=document.getElementById('txt-weight').value;
+  s.style.fontStyle=document.getElementById('txt-style').value;
+  s.style.letterSpacing=document.getElementById('txt-spacing').value+'px';
+  const fx=document.getElementById('txt-fx').value;
+  s.classList.remove('fx-shadow','fx-heavy-shadow','fx-outline','fx-glow');
+  if(fx)s.classList.add(fx);
+}
+function deleteSelected(){if(!selectedBox)return;selectedBox.remove();selectedBox=null;hideTextProps();}
+function makeDraggable(box,rh){
+  let drag=false,resize=false,sx,sy,sl,st,sw,sh;
+  box.addEventListener('mousedown',e=>{if(e.target.closest('.tb-rh'))return;drag=true;sx=e.clientX;sy=e.clientY;sl=parseInt(box.style.left)||0;st=parseInt(box.style.top)||0;selectTextBox(box);e.stopPropagation();});
+  rh.addEventListener('mousedown',e=>{resize=true;sx=e.clientX;sy=e.clientY;sw=box.offsetWidth;sh=box.offsetHeight;e.stopPropagation();e.preventDefault();});
+  document.addEventListener('mousemove',e=>{const dx=(e.clientX-sx)/pScale,dy=(e.clientY-sy)/pScale;if(drag){box.style.left=(sl+dx)+'px';box.style.top=(st+dy)+'px';}if(resize){box.style.width=Math.max(80,sw+dx)+'px';box.style.height=Math.max(30,sh+dy)+'px';}});
+  document.addEventListener('mouseup',()=>{drag=false;resize=false;});
+  box.addEventListener('click',e=>{selectTextBox(box);e.stopPropagation();});
+}
+
+// ── CENTER PANEL WIDGET ─────────────────────────
+let cwType=null,cwSel=false;
+const cw={x:0,y:0,w:140,h:140};
+
+function showCenterMenu(){
+  const panel=document.getElementById('center-panel');
+  const old=document.getElementById('cw-menu');
+  if(old){old.remove();return;}
+  const menu=document.createElement('div');
+  menu.id='cw-menu';
+  menu.style.cssText='position:absolute;background:#0f3460;border:1px solid #3a87d0;border-radius:8px;z-index:99;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:130px;top:50%;left:50%;transform:translate(-50%,-50%);';
+  [['Text Box','addCenterText()'],['Image','triggerCenterImage()'],['QR Code','addCenterQR()']].forEach(([lbl,fn])=>{
+    const b=document.createElement('button');b.textContent='+ '+lbl;
+    b.style.cssText='background:#1e5799;border:1px solid #3a87d0;color:#fff;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:12px;text-align:left;';
+    b.onclick=()=>{menu.remove();eval(fn);};menu.appendChild(b);
+  });
+  panel.appendChild(menu);
+}
+function cwCenterInPanel(){const p=document.getElementById('center-panel');cw.x=(p.offsetWidth-cw.w)/2;cw.y=(p.offsetHeight-cw.h)/2;}
+function applyCWDom(){
+  const el=document.getElementById('center-widget');
+  el.style.left=cw.x+'px';el.style.top=cw.y+'px';el.style.width=cw.w+'px';el.style.height=cw.h+'px';el.style.display='block';
+  document.getElementById('cw-width-input').value=Math.round(cw.w);
+  document.getElementById('cw-height-input').value=Math.round(cw.h);
+}
+function selectCW(){cwSel=true;document.getElementById('center-widget').classList.add('cw-sel');deselectBg();deselectLogo();deselectTextBox();hideTextProps();showCWProps();}
+function deselectCW(){cwSel=false;document.getElementById('center-widget').classList.remove('cw-sel');hideCWProps();}
+function showCWProps(){document.getElementById('cw-props-panel').style.display='block';}
+function hideCWProps(){document.getElementById('cw-props-panel').style.display='none';}
+
+function addCenterText(){
+  cwType='text';cw.w=160;cw.h=80;cwCenterInPanel();
+  document.getElementById('center-add-btn').style.display='none';
+  document.getElementById('cw-img').style.display='none';document.getElementById('cw-qr').style.display='none';
+  const tc=document.getElementById('cw-text-content');tc.style.display='flex';
+  tc.innerHTML='<span style="font-size:22px;font-weight:700;color:#fff;font-family:Arial Black,Impact,sans-serif;line-height:1.2;word-break:break-word;text-align:center;padding:4px;">Your Text Here</span>';
+  applyCWDom();selectCW();
+  document.getElementById('cw-text-input').value='Your Text Here';document.getElementById('cw-font-size').value='22';document.getElementById('cw-font-color').value='#ffffff';
+  document.getElementById('cw-props-type-text').style.display='block';document.getElementById('cw-props-type-img').style.display='none';document.getElementById('cw-props-type-qr').style.display='none';
+}
+function updateCWText(){
+  const span=document.getElementById('cw-text-content').querySelector('span');if(!span)return;
+  span.textContent=document.getElementById('cw-text-input').value;
+  span.style.fontSize=document.getElementById('cw-font-size').value+'px';
+  span.style.color=document.getElementById('cw-font-color').value;
+  span.style.fontFamily=document.getElementById('cw-font-family').value;
+  span.style.fontWeight=document.getElementById('cw-font-bold').checked?'700':'400';
+}
+function triggerCenterImage(){document.getElementById('center-img-upload').click();}
+function loadCenterImage(e){
+  const file=e.target.files[0];if(!file)return;
+  cwType='image';cw.w=160;cw.h=120;cwCenterInPanel();
+  document.getElementById('center-add-btn').style.display='none';
+  document.getElementById('cw-text-content').style.display='none';document.getElementById('cw-qr').style.display='none';
+  const img=document.getElementById('cw-img');img.src=URL.createObjectURL(file);img.style.display='block';
+  applyCWDom();selectCW();
+  document.getElementById('cw-props-type-text').style.display='none';document.getElementById('cw-props-type-img').style.display='block';document.getElementById('cw-props-type-qr').style.display='none';
+  e.target.value='';
+}
+function addCenterQR(){
+  cwType='qr';cw.w=160;cw.h=190;cwCenterInPanel();
+  document.getElementById('center-add-btn').style.display='none';
+  document.getElementById('cw-text-content').style.display='none';
+  document.getElementById('cw-img').style.display='none';
+  document.getElementById('cw-qr-wrap').classList.add('active');
+  const qrDiv=document.getElementById('cw-qr');qrDiv.innerHTML='';
+  const urlVal=document.getElementById('cw-qr-url').value||'https://michiganmortgagepro.com';
+  renderQR(urlVal,qrDiv);
+  applyCWDom();selectCW();
+  document.getElementById('cw-props-type-text').style.display='none';
+  document.getElementById('cw-props-type-img').style.display='none';
+  document.getElementById('cw-props-type-qr').style.display='block';
+}
+function renderQR(url,container){
+  if(typeof QRCode==='undefined'){const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=()=>{container.innerHTML='';new QRCode(container,{text:url,width:150,height:150,colorLight:'#1a3a7a',colorDark:'#ffffff'});};document.head.appendChild(s);}
+  else{container.innerHTML='';new QRCode(container,{text:url,width:150,height:150,colorLight:'#1a3a7a',colorDark:'#ffffff'});}
+}
+function updateQR(){const url=document.getElementById('cw-qr-url').value||'https://example.com';renderQR(url,document.getElementById('cw-qr'));}
+function removeCenterWidget(){
+  cwType=null;cwSel=false;
+  document.getElementById('center-widget').style.display='none';
+  document.getElementById('center-widget').classList.remove('cw-sel');
+  document.getElementById('center-add-btn').style.display='block';
+  document.getElementById('cw-text-content').style.display='none';
+  document.getElementById('cw-img').style.display='none';
+  document.getElementById('cw-qr-wrap').classList.remove('active');
+  document.getElementById('cw-qr-caption').classList.remove('visible');
+  hideCWProps();
+}
+
+(function(){
+  const widget=document.getElementById('center-widget'),panel=document.getElementById('center-panel');
+  if(!widget||!panel) return;
+  let mode=null,sx,sy,cx0,cy0,cw0,ch0;
+  widget.addEventListener('mousedown',e=>{if(e.target.classList.contains('cw-rh'))return;mode='drag';sx=e.clientX;sy=e.clientY;cx0=cw.x;cy0=cw.y;selectCW();e.stopPropagation();e.preventDefault();});
+  widget.querySelectorAll('.cw-rh').forEach(h=>{h.addEventListener('mousedown',e=>{mode='resize-'+h.dataset.d;sx=e.clientX;sy=e.clientY;cx0=cw.x;cy0=cw.y;cw0=cw.w;ch0=cw.h;selectCW();e.stopPropagation();e.preventDefault();});});
+  document.addEventListener('mousemove',e=>{if(!mode)return;const dx=(e.clientX-sx)/pScale,dy=(e.clientY-sy)/pScale;const pw=panel.offsetWidth,ph=panel.offsetHeight,m=20;if(mode==='drag'){cw.x=Math.max(0,Math.min(pw-cw.w,cx0+dx));cw.y=Math.max(0,Math.min(ph-cw.h,cy0+dy));}else{const d=mode.replace('resize-','');let nx=cx0,ny=cy0,nw=cw0,nh=ch0;if(d.includes('e'))nw=Math.max(m,cw0+dx);if(d.includes('s'))nh=Math.max(m,ch0+dy);if(d.includes('w')){nw=Math.max(m,cw0-dx);nx=cx0+(cw0-nw);}if(d.includes('n')){nh=Math.max(m,ch0-dy);ny=cy0+(ch0-nh);}cw.x=nx;cw.y=ny;cw.w=nw;cw.h=nh;}applyCWDom();});
+  document.addEventListener('mouseup',()=>{mode=null;});
+})();
+
+// ── GLOBAL CLICK-AWAY ───────────────────────────
+document.getElementById('poster').addEventListener('mousedown',e=>{
+  if(!e.target.closest('#bg-container')&&!e.target.closest('#bg-toolbar')&&!e.target.closest('#panel'))deselectBg();
+  if(!e.target.closest('#logo-container')&&!e.target.closest('#logo-toolbar')&&!e.target.closest('#panel'))deselectLogo();
+  if(!e.target.closest('.text-box')&&!e.target.closest('#panel')){deselectTextBox();hideTextProps();}
+  if(!e.target.closest('#center-widget')&&!e.target.closest('#center-panel')&&!e.target.closest('#panel'))deselectCW();
+});
+
+// ── EXPORT ──────────────────────────────────────
+let exportFmt='pdf';
+function openExportModal(){
+  document.getElementById('exp-filename').value=(canvasLabel||'post').toLowerCase();
+  document.getElementById('exp-status').textContent='';
+  document.getElementById('exp-status').style.color='#7fa8d8';
+  document.getElementById('exp-btn').disabled=false;
+  document.getElementById('exp-btn').textContent='Export';
+  document.getElementById('export-modal').style.display='flex';
+}
+function closeExportModal(){document.getElementById('export-modal').style.display='none';}
+function selectFmt(f){exportFmt=f;['pdf','png','jpg'].forEach(n=>document.getElementById('fmt-'+n).classList.toggle('active',n===f));}
+
+async function runExport(){
+  const btn=document.getElementById('exp-btn'),status=document.getElementById('exp-status');
+  btn.textContent='Rendering...';btn.disabled=true;status.textContent='Please wait...';status.style.color='#7fa8d8';
+  const selBox=document.querySelector('.text-box.selected');
+  if(selBox)selBox.classList.remove('selected');
+  deselectBg();deselectLogo();deselectCW();
+  document.querySelectorAll('.tb-rh').forEach(h=>h.style.display='none');
+  const lph=document.getElementById('logo-placeholder-box');lph.style.display='none';
+  await new Promise(r=>setTimeout(r,180));
+  const scale=+document.getElementById('exp-quality').value||2;
+  const filename=(document.getElementById('exp-filename').value||'post').trim();
+  try{
+    const _addBtn=document.getElementById('center-add-btn');
+  const _addBtnWasVisible=_addBtn&&_addBtn.style.display!=='none';
+  if(_addBtnWasVisible)_addBtn.style.display='none';
+  const renderCanvas=await html2canvas(document.getElementById('poster'),{scale,useCORS:true,allowTaint:true,width:canvasW,height:canvasH,windowWidth:canvasW,windowHeight:canvasH,logging:false});
+  if(_addBtnWasVisible)_addBtn.style.display='block';
+    document.querySelectorAll('.tb-rh').forEach(h=>h.style.display='');
+    if(selBox)selBox.classList.add('selected');
+    lph.style.display=document.getElementById('logo-container').style.display==='none'?'flex':'none';
+    if(exportFmt==='pdf'){
+      const orient=canvasW>=canvasH?'landscape':'portrait';
+      const{jsPDF}=window.jspdf;
+      const pdf=new jsPDF({orientation:orient,unit:'px',format:[canvasW,canvasH]});
+      pdf.addImage(renderCanvas.toDataURL('image/jpeg',0.97),'JPEG',0,0,canvasW,canvasH);
+      pdf.save(filename+'.pdf');
+    }else if(exportFmt==='png'){const a=document.createElement('a');a.download=filename+'.png';a.href=renderCanvas.toDataURL('image/png');a.click();}
+    else{const a=document.createElement('a');a.download=filename+'.jpg';a.href=renderCanvas.toDataURL('image/jpeg',0.95);a.click();}
+    status.textContent='Export complete!';status.style.color='#4caf50';
+  }catch(err){
+    document.querySelectorAll('.tb-rh').forEach(h=>h.style.display='');
+    if(selBox)selBox.classList.add('selected');lph.style.display='flex';
+    status.textContent='Export failed: '+err.message;status.style.color='#ef5350';
+  }
+  btn.textContent='Export';btn.disabled=false;
+}
+
+
+// ── GOLD BANNER ─────────────────────────────────
+let goldCurve=40, goldH=100;
+
+function toggleGoldBanner(on){
+  // Re-evaluate frame z-index if frame is active
+  if(document.getElementById('frame-toggle')&&document.getElementById('frame-toggle').checked)updateFrame();
+  const b=document.getElementById('gold-banner');
+  if(on) b.classList.add('visible');
+  else   b.classList.remove('visible');
+}
+function updateGoldText(val){
+  document.getElementById('gold-text-span').textContent=val;
+}
+function updateGoldFontSize(val){
+  document.getElementById('gold-text-span').style.fontSize=val+'px';
+}
+function updateGoldTextColor(val){
+  document.getElementById('gold-text-span').style.color=val;
+}
+function updateGoldBannerColor(val){
+  document.getElementById('gold-main-path').setAttribute('fill',val);
+  document.getElementById('gold-edge-path').setAttribute('stroke',shadeColor(val,-30));
+}
+function updateGoldHeight(val){
+  goldH=parseInt(val)||160;
+  document.getElementById('gold-banner').style.height=goldH+'px';
+  rebuildGoldSVG();
+}
+function updateGoldVPos(val){
+  document.getElementById('gold-banner').style.bottom=val+'px';
+}
+function updateGoldCurve(val){
+  goldCurve=parseInt(val)||42;
+  rebuildGoldSVG();
+}
+function rebuildGoldSVG(){
+  const H = goldH;
+  const c = goldCurve; // how far top dips at center (0=flat top, 90=deep scoop)
+  // Full-width rectangle, flat bottom, curved top (dips down at center)
+  const mainD = 'M0,0 Q540,'+c+' 1080,0 L1080,'+H+' L0,'+H+' Z';
+  const edgeD = 'M0,0 Q540,'+c+' 1080,0';
+  document.getElementById('gold-svg').setAttribute('viewBox','0 0 1080 '+H);
+  document.getElementById('gold-main-path').setAttribute('d', mainD);
+  document.getElementById('gold-edge-path').setAttribute('d', edgeD);
+  // sync gradient overlay
+  const overlayPaths = document.querySelectorAll('#gold-svg path:not(#gold-main-path):not(#gold-edge-path):not(#gold-edge-path)');
+  overlayPaths.forEach(p => { try{ p.setAttribute('d', mainD); }catch(e){} });
+  // text stays at top
+  document.getElementById('gold-banner-text').style.top = '0px';
+}
+function rgbToHex(rgb){
+  if(!rgb) return '#ffffff';
+  if(rgb.startsWith('#')) return rgb;
+  const m=rgb.match(/(\d+),\s*(\d+),\s*(\d+)/);
+  if(!m) return '#ffffff';
+  return '#'+[m[1],m[2],m[3]].map(x=>parseInt(x).toString(16).padStart(2,'0')).join('');
+}
+function shadeColor(hex,pct){
+  const n=parseInt(hex.slice(1),16);
+  const r=Math.min(255,Math.max(0,(n>>16)+pct));
+  const g=Math.min(255,Math.max(0,((n>>8)&0xff)+pct));
+  const b=Math.min(255,Math.max(0,(n&0xff)+pct));
+  return '#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+(function(){
+  const el = document.getElementById('gold-text-span');
+  if (el) el.addEventListener('input', function(){
+    const inp = document.getElementById('gold-text-input');
+    if (inp) inp.value = this.textContent;
+  });
+})();
+
+// ── POSTER FRAME ──────────────────────────────
+function toggleFrame(on) {
+  document.getElementById('poster-frame').classList.toggle('visible', on);
+  if (on) updateFrame();
+}
+
+function updateFrame() {
+  const color     = document.getElementById('frame-color').value;
+  const thickness = parseInt(document.getElementById('frame-thickness').value) || 12;
+  const stopVal   = parseInt(document.getElementById('frame-stop').value) || 260;
+  const style     = document.getElementById('frame-style').value;
+  const layerEl   = document.getElementById('frame-layer');
+  const goldOn    = document.getElementById('gold-toggle') && document.getElementById('gold-toggle').checked;
+  const topOn     = document.getElementById('top-bar-toggle') && document.getElementById('top-bar-toggle').checked;
+  // Layer logic:
+  //   "over" selected → always z:16 (above top banner z:15 and gold z:14)
+  //   "under" + gold visible → z:13 (under gold z:14, which is itself under blue bar z:15)
+  //   "under" + no gold, top visible → z:13 (under top banner z:15)
+  //   "under" + nothing → z:13
+  let zIdx;
+  if (layerEl && layerEl.value === 'over') {
+    zIdx = 16;
+  } else {
+    // under mode — always go under gold (z14) and under top banner (z15)
+    zIdx = 13;
+  }
+  const t = document.getElementById('frame-top');
+  const l = document.getElementById('frame-left');
+  const r = document.getElementById('frame-right');
+  // The frame covers: top, left, right of the poster
+  // Stops at "stopVal" px from the bottom
+  const frameH = canvasH - stopVal; // height of the framed area from top
+
+  // TOP bar
+  t.style.cssText =
+    'position:absolute;top:0;left:0;right:0;' +
+    'height:'+thickness+'px;' +
+    'background:'+color+';' +
+    'box-shadow: inset 0 -'+(thickness>4?2:1)+'px '+(thickness>4?4:2)+'px rgba(0,0,0,0.25);' +
+    'z-index:'+zIdx+';pointer-events:none;';
+
+  // LEFT bar — runs from top down to frameH
+  l.style.cssText =
+    'position:absolute;top:0;left:0;' +
+    'width:'+thickness+'px;' +
+    'height:'+frameH+'px;' +
+    'background:'+color+';' +
+    'box-shadow: inset -'+(thickness>4?2:1)+'px 0 '+(thickness>4?4:2)+'px rgba(0,0,0,0.25);' +
+    'z-index:'+zIdx+';pointer-events:none;';
+
+  // RIGHT bar — runs from top down to frameH
+  r.style.cssText =
+    'position:absolute;top:0;right:0;' +
+    'width:'+thickness+'px;' +
+    'height:'+frameH+'px;' +
+    'background:'+color+';' +
+    'box-shadow: inset '+(thickness>4?2:1)+'px 0 '+(thickness>4?4:2)+'px rgba(0,0,0,0.25);' +
+    'z-index:'+zIdx+';pointer-events:none;';
+
+  // Apply double/dashed style using outline trick on top bar
+  if (style === 'double') {
+    const half = Math.max(2, Math.floor(thickness / 3));
+    [t, l, r].forEach(el => {
+      el.style.background = color;
+      el.style.outline = half+'px solid '+color;
+      el.style.outlineOffset = half+'px';
+    });
+  } else {
+    [t, l, r].forEach(el => { el.style.outline = ''; el.style.outlineOffset = ''; });
+  }
+}
+
+
+// ── BOTTOM BANNER COLOR ──────────────────────
+function updateBannerColor(val) {
+  const colorInput = document.getElementById('banner-bg-color');
+  const opacitySlider = document.getElementById('banner-opacity');
+  const opacityLabel = document.getElementById('banner-opacity-val');
+  const color = val || colorInput.value;
+  const opacity = (parseInt(opacitySlider.value) / 100).toFixed(2);
+  opacityLabel.textContent = opacitySlider.value + '%';
+  // Parse hex to rgb
+  const hex = color.replace('#','');
+  const r = parseInt(hex.substring(0,2),16);
+  const g = parseInt(hex.substring(2,4),16);
+  const b = parseInt(hex.substring(4,6),16);
+  const rgba = 'rgba('+r+','+g+','+b+','+opacity+')';
+  // Apply to all contact cards and center panel
+  document.querySelectorAll('.contact-card, #center-panel').forEach(el => {
+    el.style.background = rgba;
+  });
+}
+
+// ── GOLD BANNER FONT ─────────────────────────
+function updateGoldFontFamily(val) {
+  document.getElementById('gold-text-span').style.fontFamily = val;
+  const fontMap = {
+    "'Great Vibes',cursive": 'Great+Vibes',
+    "'Pacifico',cursive": 'Pacifico',
+  };
+  const gFont = fontMap[val];
+  if (gFont && !document.getElementById('gfont-'+gFont)) {
+    const link = document.createElement('link');
+    link.id = 'gfont-'+gFont;
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family='+gFont+'&display=swap';
+    document.head.appendChild(link);
+  }
+}
+
+function updateGoldFontWeight(val) {
+  document.getElementById('gold-text-span').style.fontWeight = val;
+}
+
+
+// ── TOP BANNER ────────────────────────────────
+let topBarH = 120, topBarPos = 0;
+
+function toggleTopBar(on) {
+  if(document.getElementById('frame-toggle')&&document.getElementById('frame-toggle').checked)updateFrame();
+  const bar = document.getElementById('top-bar');
+  bar.classList.toggle('visible', on);
+}
+
+function updateTopBarText(val) {
+  document.getElementById('top-bar-text').textContent = val;
+}
+
+function updateTopBarFontSize(val) {
+  document.getElementById('top-bar-text').style.fontSize = val + 'px';
+}
+
+function updateTopBarTextColor(val) {
+  document.getElementById('top-bar-text').style.color = val;
+}
+
+function updateTopBarBgColor(val) {
+  const colorInput = document.getElementById('top-bar-bg-color');
+  const opacitySlider = document.getElementById('top-bar-opacity');
+  const opacityLabel = document.getElementById('top-bar-opacity-val');
+  const color = val || colorInput.value;
+  const opacity = (parseInt(opacitySlider.value) / 100).toFixed(2);
+  opacityLabel.textContent = opacitySlider.value + '%';
+  const hex = color.replace('#','');
+  const r = parseInt(hex.substring(0,2),16);
+  const g = parseInt(hex.substring(2,4),16);
+  const b = parseInt(hex.substring(4,6),16);
+  document.getElementById('top-bar').style.background = 'rgba('+r+','+g+','+b+','+opacity+')';
+}
+
+function updateTopBarHeight(val) {
+  topBarH = parseInt(val) || 120;
+  const bar = document.getElementById('top-bar');
+  bar.style.top = '0px';
+  bar.style.height = topBarH + 'px';
+}
+
+// updateTopBarPos removed — top bar is locked to top:0
+
+function updateTopBarFontFamily(val) {
+  document.getElementById('top-bar-text').style.fontFamily = val;
+  // Lazy-load Google Fonts if needed
+  const gFonts = { "'Dancing Script',cursive":'Dancing+Script', "'Great Vibes',cursive":'Great+Vibes' };
+  const gf = gFonts[val];
+  if (gf && !document.getElementById('gf-'+gf)) {
+    const l = document.createElement('link');
+    l.id = 'gf-'+gf; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family='+gf+'&display=swap';
+    document.head.appendChild(l);
+  }
+}
+
+// Drag bottom edge of top bar to resize height — top stays locked at 0
+(function setupTopBarDrag(){
+  const bar = document.getElementById('top-bar');
+  if (!bar) return;
+  let dragging = false, startY, startH;
+
+  // Show resize cursor only near the bottom edge
+  bar.addEventListener('mousemove', e => {
+    const rect = bar.getBoundingClientRect();
+    bar.style.cursor = (e.clientY > rect.bottom - 14) ? 'ns-resize' : 'default';
+  });
+
+  bar.addEventListener('mousedown', e => {
+    const rect = bar.getBoundingClientRect();
+    if (e.clientY > rect.bottom - 14) {
+      dragging = true;
+      startY = e.clientY;
+      startH = bar.offsetHeight;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const dy = (e.clientY - startY) / pScale;
+    topBarH = Math.max(40, Math.min(600, startH + dy));
+    bar.style.top = '0px'; // always locked
+    bar.style.height = topBarH + 'px';
+    const hi = document.getElementById('top-bar-height');
+    if (hi) hi.value = Math.round(topBarH);
+  });
+
+  document.addEventListener('mouseup', () => { dragging = false; });
+})();
+
+// Sync contenteditable back to input
+(function(){
+  const el = document.getElementById('top-bar-text');
+  if (el) el.addEventListener('input', function(){
+    const inp = document.getElementById('top-bar-text-input');
+    if (inp) inp.value = this.textContent;
+  });
+})();
+
+
+
+
+// ── COLLAPSIBLE SECTIONS ─────────────────────────
+function toggleSection(id) {
+  const body = document.getElementById(id);
+  const title = body ? body.previousElementSibling : null;
+  if (!body || !title) return;
+  const collapsed = body.classList.toggle('collapsed');
+  title.classList.toggle('collapsed', collapsed);
+}
+
+// ── COLOR PICKER WIDGETS ─────────────────────────
+// Map of color id → callback function name
+const colorCallbacks = {
+  'txt-color':          () => updateSelectedText(),
+  'cw-font-color':      () => updateCWText(),
+  'top-bar-text-color': () => { const v=document.getElementById('top-bar-text-color').value; updateTopBarTextColor(v); },
+  'top-bar-bg-color':   () => { updateTopBarBgColor(); },
+  'gold-text-color':    () => { const v=document.getElementById('gold-text-color').value; updateGoldTextColor(v); },
+  'gold-banner-color':  () => { const v=document.getElementById('gold-banner-color').value; updateGoldBannerColor(v); },
+  'frame-color':        () => updateFrame(),
+  'banner-bg-color':    () => { const v=document.getElementById('banner-bg-color').value; updateBannerColor(v); },
+};
+
+function hexToRgbParts(hex) {
+  hex = hex.replace('#','');
+  if(hex.length === 3) hex = hex.split('').map(c=>c+c).join('');
+  if(hex.length !== 6) return null;
+  const r=parseInt(hex.substring(0,2),16);
+  const g=parseInt(hex.substring(2,4),16);
+  const b=parseInt(hex.substring(4,6),16);
+  if(isNaN(r)||isNaN(g)||isNaN(b)) return null;
+  return {r,g,b};
+}
+
+function syncColorWidget(id, hex) {
+  // Sync hex field
+  const hexEl = document.getElementById(id+'-hex');
+  if(hexEl) hexEl.value = hex.toUpperCase();
+  // Sync rgb field
+  const rgbEl = document.getElementById(id+'-rgb');
+  if(rgbEl) {
+    const p = hexToRgbParts(hex);
+    rgbEl.value = p ? p.r+', '+p.g+', '+p.b : '';
+  }
+  // Sync native picker
+  const picker = document.getElementById(id);
+  if(picker) picker.value = hex;
+}
+
+function onColorChange(id) {
+  const picker = document.getElementById(id);
+  if(!picker) return;
+  const hex = picker.value;
+  syncColorWidget(id, hex);
+  const cb = colorCallbacks[id];
+  if(cb) cb();
+}
+
+function onHexInput(id) {
+  const hexEl = document.getElementById(id+'-hex');
+  if(!hexEl) return;
+  let val = hexEl.value.trim();
+  if(!val.startsWith('#')) val = '#'+val;
+  const p = hexToRgbParts(val);
+  if(!p) return;
+  const picker = document.getElementById(id);
+  if(picker) picker.value = val;
+  const rgbEl = document.getElementById(id+'-rgb');
+  if(rgbEl) rgbEl.value = p.r+', '+p.g+', '+p.b;
+  const cb = colorCallbacks[id];
+  if(cb) cb();
+}
+
+function onHexBlur(id) {
+  const hexEl = document.getElementById(id+'-hex');
+  if(!hexEl) return;
+  let val = hexEl.value.trim();
+  if(!val.startsWith('#')) val = '#'+val;
+  const p = hexToRgbParts(val);
+  if(p) {
+    const hex = '#'+[p.r,p.g,p.b].map(x=>x.toString(16).padStart(2,'0')).join('');
+    hexEl.value = hex.toUpperCase();
+  }
+}
+
+function onRgbInput(id) {
+  const rgbEl = document.getElementById(id+'-rgb');
+  if(!rgbEl) return;
+  const parts = rgbEl.value.split(',').map(s=>parseInt(s.trim()));
+  if(parts.length < 3 || parts.some(isNaN)) return;
+  const [r,g,b] = parts.map(v=>Math.min(255,Math.max(0,v)));
+  const hex = '#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const picker = document.getElementById(id);
+  if(picker) picker.value = hex;
+  const hexEl = document.getElementById(id+'-hex');
+  if(hexEl) hexEl.value = hex.toUpperCase();
+  const cb = colorCallbacks[id];
+  if(cb) cb();
+}
+
+function onRgbBlur(id) { /* normalise on blur if needed */ }
+
+// Initialise all color widgets with their default values on load
+(function initColorWidgets(){
+  const defaults = {
+    'txt-color': '#ffffff',
+    'cw-font-color': '#ffffff',
+    'top-bar-text-color': '#ffffff',
+    'top-bar-bg-color': '#0a3278',
+    'gold-text-color': '#ffffff',
+    'gold-banner-color': '#D4A017',
+    'frame-color': '#D4A017',
+    'banner-bg-color': '#0a3278',
+  };
+  for(const [id, hex] of Object.entries(defaults)) {
+    const el = document.getElementById(id);
+    if(el) { el.value = hex; syncColorWidget(id, hex); }
+  }
+})();
+
+// ── BACKGROUND CROP ──────────────────────────────
+const bgCrop = { x:0, y:0, w:0, h:0, active:false };
+
+function startBgCrop() {
+  if (!bg.nw) return;
+  // Initialise crop rect to current bg bounds clamped to canvas
+  bgCrop.x = Math.max(0, bg.x);
+  bgCrop.y = Math.max(0, bg.y);
+  const x2 = Math.min(canvasW, bg.x + bg.w);
+  const y2 = Math.min(canvasH, bg.y + bg.h);
+  bgCrop.w = Math.max(20, x2 - bgCrop.x);
+  bgCrop.h = Math.max(20, y2 - bgCrop.y);
+  bgCrop.active = true;
+  applyBgCropOverlay();
+  document.getElementById('bg-crop-overlay').classList.add('active');
+  document.getElementById('bg-crop-toolbar').classList.add('visible');
+  document.getElementById('bg-toolbar').classList.remove('visible');
+}
+
+function applyBgCropOverlay() {
+  const o = document.getElementById('bg-crop-overlay');
+  o.style.left   = bgCrop.x + 'px';
+  o.style.top    = bgCrop.y + 'px';
+  o.style.width  = bgCrop.w + 'px';
+  o.style.height = bgCrop.h + 'px';
+}
+
+function applyBgCrop() {
+  if (!bgCrop.active) return;
+  // Move bg image so crop region aligns to 0,0, then clip via overflow:hidden on poster
+  // We shift bg position and resize so only the cropped region fills the canvas
+  const scaleX = canvasW / bgCrop.w;
+  const scaleY = canvasH / bgCrop.h;
+  const newW = bg.w * scaleX;
+  const newH = bg.h * scaleY;
+  const newX = (bg.x - bgCrop.x) * scaleX;
+  const newY = (bg.y - bgCrop.y) * scaleY;
+  bg.x = newX; bg.y = newY; bg.w = newW; bg.h = newH;
+  // Keep nw/nh so scale slider still works
+  applyBgDOM();
+  setBgScale(newW / bg.nw);
+  cancelBgCrop();
+}
+
+function resetBgCrop() {
+  fillBgToCanvas();
+  cancelBgCrop();
+}
+
+function cancelBgCrop() {
+  bgCrop.active = false;
+  document.getElementById('bg-crop-overlay').classList.remove('active');
+  document.getElementById('bg-crop-toolbar').classList.remove('visible');
+  if (bgSel) document.getElementById('bg-toolbar').classList.add('visible');
+}
+
+// Drag & resize crop overlay
+(function setupBgCropDrag(){
+  const overlay = document.getElementById('bg-crop-overlay');
+  if (!overlay) return;
+  let mode = null, sx, sy, ox0, oy0, ow0, oh0;
+  const MIN = 20;
+
+  overlay.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('bg-crop-rh')) return;
+    mode = 'move';
+    sx = e.clientX; sy = e.clientY;
+    ox0 = bgCrop.x; oy0 = bgCrop.y;
+    e.stopPropagation(); e.preventDefault();
+  });
+
+  overlay.querySelectorAll('.bg-crop-rh').forEach(h => {
+    h.addEventListener('mousedown', e => {
+      mode = h.dataset.d;
+      sx = e.clientX; sy = e.clientY;
+      ox0 = bgCrop.x; oy0 = bgCrop.y;
+      ow0 = bgCrop.w; oh0 = bgCrop.h;
+      e.stopPropagation(); e.preventDefault();
+    });
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!mode) return;
+    const dx = (e.clientX - sx) / pScale;
+    const dy = (e.clientY - sy) / pScale;
+
+    if (mode === 'move') {
+      bgCrop.x = Math.max(0, Math.min(canvasW - bgCrop.w, ox0 + dx));
+      bgCrop.y = Math.max(0, Math.min(canvasH - bgCrop.h, oy0 + dy));
+    } else {
+      let nx = ox0, ny = oy0, nw = ow0, nh = oh0;
+      if (mode.includes('e')) nw = Math.max(MIN, ow0 + dx);
+      if (mode.includes('s')) nh = Math.max(MIN, oh0 + dy);
+      if (mode.includes('w')) { nx = ox0 + dx; nw = Math.max(MIN, ow0 - dx); if(nw===MIN) nx=ox0+ow0-MIN; }
+      if (mode.includes('n')) { ny = oy0 + dy; nh = Math.max(MIN, oh0 - dy); if(nh===MIN) ny=oy0+oh0-MIN; }
+      // Clamp to canvas
+      nx = Math.max(0, nx); ny = Math.max(0, ny);
+      nw = Math.min(nw, canvasW - nx); nh = Math.min(nh, canvasH - ny);
+      bgCrop.x = nx; bgCrop.y = ny; bgCrop.w = nw; bgCrop.h = nh;
+    }
+    applyBgCropOverlay();
+  });
+
+  document.addEventListener('mouseup', () => { mode = null; });
+})();
+
+
+// ── QR CAPTION & SOURCE ────────────────────────
+function updateQRCaption() {
+  const inp  = document.getElementById('cw-qr-caption-input');
+  const cap  = document.getElementById('cw-qr-caption');
+  const size = document.getElementById('cw-qr-caption-size').value || 13;
+  const color= document.getElementById('cw-qr-caption-color').value || '#ffffff';
+  if (!inp || !cap) return;
+  const txt = inp.value.trim();
+  cap.textContent = txt;
+  cap.style.fontSize = size + 'px';
+  cap.style.color = color;
+  if (txt) { cap.classList.add('visible'); } else { cap.classList.remove('visible'); }
+}
+
+function setQRSource(src) {
+  document.getElementById('qr-generate-opts').style.display = src === 'generate' ? 'block' : 'none';
+  document.getElementById('qr-upload-opts').style.display   = src === 'upload'   ? 'block' : 'none';
+  document.getElementById('qr-src-generate').classList.toggle('active', src === 'generate');
+  document.getElementById('qr-src-upload').classList.toggle('active', src === 'upload');
+}
+
+function triggerQRImageUpload() {
+  document.getElementById('qr-img-upload').click();
+}
+
+function loadQRImage(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const qrDiv = document.getElementById('cw-qr');
+  qrDiv.innerHTML = '';
+  const img = document.createElement('img');
+  img.src = URL.createObjectURL(file);
+  img.style.cssText = 'width:100%;height:100%;object-fit:contain;';
+  qrDiv.appendChild(img);
+  // Switch to QR mode if not already
+  if (cwType !== 'qr') {
+    cwType = 'qr'; cw.w = 160; cw.h = 190; cwCenterInPanel();
+    document.getElementById('center-add-btn').style.display = 'none';
+    document.getElementById('cw-text-content').style.display = 'none';
+    document.getElementById('cw-img').style.display = 'none';
+    document.getElementById('cw-qr-wrap').classList.add('active');
+    applyCWDom(); selectCW();
+    document.getElementById('cw-props-type-text').style.display = 'none';
+    document.getElementById('cw-props-type-img').style.display = 'none';
+    document.getElementById('cw-props-type-qr').style.display = 'block';
+  }
+  e.target.value = '';
+}
+
+// Register qr caption color in colorCallbacks
+colorCallbacks['cw-qr-caption-color'] = () => updateQRCaption();
+
+
+// ── SYMBOL & EMOJI LIBRARY ────────────────────────────────────────
+
+const SYM_LIBRARY = {
+  mortgage: [
+    {s:'🏠',l:'House'},{s:'🏡',l:'Home'},{s:'🏘',l:'Neighborhood'},{s:'🏗',l:'Construction'},
+    {s:'🏢',l:'Office Building'},{s:'🏦',l:'Bank'},{s:'🔑',l:'Key'},{s:'🗝',l:'Old Key'},
+    {s:'📋',l:'Clipboard'},{s:'📝',l:'Memo'},{s:'✍',l:'Writing'},{s:'📄',l:'Document'},
+    {s:'📃',l:'Page'},{s:'📑',l:'Bookmark Tabs'},{s:'💼',l:'Briefcase'},{s:'🤝',l:'Handshake'},
+    {s:'💰',l:'Money Bag'},{s:'💵',l:'Dollar Bill'},{s:'💳',l:'Credit Card'},{s:'🏧',l:'ATM'},
+    {s:'📊',l:'Bar Chart'},{s:'📈',l:'Chart Up'},{s:'📉',l:'Chart Down'},{s:'💹',l:'Chart Yen'},
+    {s:'✅',l:'Check Mark'},{s:'☑',l:'Ballot Check'},{s:'✔',l:'Heavy Check'},{s:'🎉',l:'Party'},
+    {s:'🎊',l:'Confetti'},{s:'🥳',l:'Party Face'},{s:'🏆',l:'Trophy'},{s:'🎯',l:'Target'},
+    {s:'🔐',l:'Locked Key'},{s:'🔒',l:'Locked'},{s:'🔓',l:'Unlocked'},{s:'🛡',l:'Shield'},
+    {s:'⚖',l:'Scales'},{s:'📌',l:'Pushpin'},{s:'📍',l:'Map Pin'},{s:'🗓',l:'Calendar'},
+    {s:'📅',l:'Calendar Date'},{s:'⏰',l:'Alarm Clock'},{s:'⌛',l:'Hourglass'},{s:'⏳',l:'Hourglass Flow'},
+    {s:'🚪',l:'Door'},{s:'🪟',l:'Window'},{s:'🛋',l:'Couch'},{s:'🪑',l:'Chair'},
+    {s:'🛁',l:'Bathtub'},{s:'🚿',l:'Shower'},{s:'🧱',l:'Brick'},{s:'🔧',l:'Wrench'},
+    {s:'🔨',l:'Hammer'},{s:'🪚',l:'Saw'},{s:'⛏',l:'Pickaxe'},{s:'🏗',l:'Building'},
+    {s:'📐',l:'Triangular Ruler'},{s:'📏',l:'Ruler'},{s:'🗺',l:'Map'},
+    {s:'NMLS#',l:'NMLS Number',t:true},{s:'APR',l:'APR',t:true},{s:'ARM',l:'ARM',t:true},
+    {s:'FHA',l:'FHA Loan',t:true},{s:'VA',l:'VA Loan',t:true},{s:'CONV',l:'Conventional',t:true},
+    {s:'30yr',l:'30 Year Fixed',t:true},{s:'15yr',l:'15 Year Fixed',t:true},
+    {s:'0%↓',l:'Zero Down',t:true},{s:'PRE✓',l:'Pre-Approved',t:true},
+    {s:'REFI',l:'Refinance',t:true},{s:'HELOC',l:'HELOC',t:true},
+  ],
+  stars: [
+    {s:'⭐',l:'Star'},{s:'🌟',l:'Glowing Star'},{s:'✨',l:'Sparkles'},{s:'💫',l:'Dizzy Star'},
+    {s:'🌠',l:'Shooting Star'},{s:'⚡',l:'Lightning'},{s:'🔥',l:'Fire'},{s:'💥',l:'Explosion'},
+    {s:'🏅',l:'Medal'},{s:'🥇',l:'Gold Medal'},{s:'🥈',l:'Silver Medal'},{s:'🥉',l:'Bronze Medal'},
+    {s:'🏆',l:'Trophy'},{s:'🎖',l:'Military Medal'},{s:'🎗',l:'Reminder Ribbon'},
+    {s:'⭐⭐⭐⭐⭐',l:'5 Stars',t:true},{s:'★★★★★',l:'5 Black Stars',t:true},
+    {s:'☆☆☆☆☆',l:'5 Outline Stars',t:true},{s:'★',l:'Black Star'},
+    {s:'☆',l:'White Star'},{s:'✦',l:'4-Point Star'},{s:'✧',l:'4-Point Outline'},
+    {s:'✩',l:'Stress Star'},{s:'✪',l:'Circled Star'},{s:'✫',l:'Open Centre'},
+    {s:'✬',l:'Black Centre White Star'},{s:'✭',l:'Outlined Black Star'},
+    {s:'✮',l:'Heavy Outlined Star'},{s:'✯',l:'Pinwheel Star'},{s:'✰',l:'Shadowed Star'},
+    {s:'⋆',l:'Star Operator'},{s:'꙳',l:'Small Star'},
+    {s:'5-Star Review!',l:'5 Star Review Text',t:true},
+    {s:'Rated 5 Stars ⭐⭐⭐⭐⭐',l:'Rated 5 Stars',t:true},
+    {s:'Top Rated! ⭐',l:'Top Rated',t:true},
+  ],
+  emoji: [
+    {s:'😀',l:'Grinning'},{s:'😁',l:'Beaming'},{s:'😂',l:'Joy'},{s:'🤣',l:'ROFL'},
+    {s:'😃',l:'Big Smile'},{s:'😄',l:'Smile Eyes'},{s:'😅',l:'Sweat Smile'},{s:'😊',l:'Blush'},
+    {s:'😎',l:'Cool'},{s:'🤩',l:'Star-struck'},{s:'🥳',l:'Party'},{s:'😍',l:'Heart Eyes'},
+    {s:'🤝',l:'Handshake'},{s:'👏',l:'Clapping'},{s:'🙌',l:'Raised Hands'},
+    {s:'💪',l:'Flexed Bicep'},{s:'👊',l:'Fist'},{s:'✊',l:'Raised Fist'},
+    {s:'🎉',l:'Party Popper'},{s:'🎊',l:'Confetti Ball'},{s:'🎈',l:'Balloon'},
+    {s:'🎁',l:'Gift'},{s:'🏠',l:'House'},{s:'🌈',l:'Rainbow'},{s:'☀',l:'Sun'},
+    {s:'🌞',l:'Sun Face'},{s:'⭐',l:'Star'},{s:'🌟',l:'Glowing Star'},
+    {s:'✨',l:'Sparkles'},{s:'💫',l:'Dizzy'},{s:'🔥',l:'Fire'},{s:'💯',l:'100'},
+    {s:'💰',l:'Money Bag'},{s:'💵',l:'Dollar'},{s:'💎',l:'Diamond'},{s:'👑',l:'Crown'},
+    {s:'🏆',l:'Trophy'},{s:'🎯',l:'Target'},{s:'📱',l:'Phone'},{s:'💻',l:'Laptop'},
+    {s:'📧',l:'Email'},{s:'📞',l:'Phone'},{s:'☎',l:'Telephone'},{s:'📲',l:'Mobile'},
+    {s:'🗓',l:'Calendar'},{s:'📅',l:'Date'},{s:'⏰',l:'Clock'},{s:'⌚',l:'Watch'},
+    {s:'🌍',l:'Globe'},{s:'🗺',l:'Map'},{s:'📍',l:'Pin'},{s:'🔑',l:'Key'},
+    {s:'❤',l:'Heart'},{s:'🧡',l:'Orange Heart'},{s:'💛',l:'Yellow Heart'},{s:'💚',l:'Green Heart'},
+    {s:'💙',l:'Blue Heart'},{s:'💜',l:'Purple Heart'},{s:'🖤',l:'Black Heart'},
+    {s:'❤‍🔥',l:'Heart Fire'},{s:'💔',l:'Broken Heart'},{s:'💕',l:'Two Hearts'},
+    {s:'✅',l:'Check'},{s:'❌',l:'Cross'},{s:'⚠',l:'Warning'},{s:'ℹ',l:'Info'},
+    {s:'🆕',l:'New'},{s:'🆓',l:'Free'},{s:'🔔',l:'Bell'},{s:'📢',l:'Loudspeaker'},
+    {s:'📣',l:'Megaphone'},{s:'🗣',l:'Speaking'},{s:'💬',l:'Chat'},{s:'💭',l:'Thought'},
+  ],
+  arrows: [
+    {s:'→',l:'Right Arrow'},{s:'←',l:'Left Arrow'},{s:'↑',l:'Up Arrow'},{s:'↓',l:'Down Arrow'},
+    {s:'↗',l:'Up-Right'},{s:'↘',l:'Down-Right'},{s:'↙',l:'Down-Left'},{s:'↖',l:'Up-Left'},
+    {s:'↔',l:'Left-Right'},{s:'↕',l:'Up-Down'},{s:'⇒',l:'Double Right'},{s:'⇐',l:'Double Left'},
+    {s:'⇑',l:'Double Up'},{s:'⇓',l:'Double Down'},{s:'⇔',l:'Double LR'},
+    {s:'➡',l:'Black Right'},{s:'⬅',l:'Black Left'},{s:'⬆',l:'Black Up'},{s:'⬇',l:'Black Down'},
+    {s:'➤',l:'Black Right Point'},{s:'▶',l:'Right Triangle'},{s:'◀',l:'Left Triangle'},
+    {s:'▲',l:'Up Triangle'},{s:'▼',l:'Down Triangle'},{s:'►',l:'Right Pointer'},
+    {s:'◄',l:'Left Pointer'},{s:'⟹',l:'Long Right'},{s:'⟸',l:'Long Left'},
+    {s:'↪',l:'Hook Right'},{s:'↩',l:'Hook Left'},{s:'⤴',l:'Curved Up Right'},
+    {s:'⤵',l:'Curved Down Right'},{s:'🔄',l:'Counterclockwise'},{s:'🔃',l:'Clockwise'},
+    {s:'↻',l:'Clockwise Open'},{s:'↺',l:'Counter Clockwise'},{s:'⟳',l:'Clockwise Arrow'},
+    {s:'⇨',l:'White Right'},{s:'⇦',l:'White Left'},{s:'⇧',l:'White Up'},{s:'⇩',l:'White Down'},
+    {s:'➜',l:'Heavy Round Right'},{s:'➝',l:'Short Right'},{s:'➞',l:'Medium Right'},
+    {s:'➟',l:'Dashed Right'},{s:'➠',l:'Heavy Dashed'},{s:'➢',l:'Right Arrowhead'},
+    {s:'➣',l:'Heavy Right Arrowhead'},{s:'➥',l:'Curved Right'},{s:'➦',l:'Curved Left'},
+  ],
+  shapes: [
+    {s:'●',l:'Black Circle'},{s:'○',l:'White Circle'},{s:'◉',l:'Fisheye'},{s:'◎',l:'Bullseye'},
+    {s:'■',l:'Black Square'},{s:'□',l:'White Square'},{s:'▪',l:'Small Black Square'},
+    {s:'▫',l:'Small White Square'},{s:'◼',l:'Medium Black Square'},{s:'◻',l:'Medium White Square'},
+    {s:'◆',l:'Black Diamond'},{s:'◇',l:'White Diamond'},{s:'◈',l:'White Diamond In Square'},
+    {s:'▲',l:'Black Up Triangle'},{s:'△',l:'White Up Triangle'},{s:'▴',l:'Small Black Up'},
+    {s:'▸',l:'Small Black Right'},{s:'▾',l:'Small Black Down'},{s:'◂',l:'Small Black Left'},
+    {s:'⬟',l:'Black Pentagon'},{s:'⬠',l:'White Pentagon'},{s:'⬡',l:'White Hexagon'},
+    {s:'⬢',l:'Black Hexagon'},{s:'⭐',l:'Star'},{s:'✦',l:'4-Point Star'},{s:'✧',l:'4-Point Outline'},
+    {s:'❖',l:'Diamond with X'},{s:'❋',l:'Heavy Teardrop-Spoked'},{s:'✿',l:'Flower'},
+    {s:'❀',l:'White Flower'},{s:'❁',l:'8-Petaled Flower'},{s:'✽',l:'Heavy Teardrop'},
+    {s:'✼',l:'Open Centre Teardrop'},{s:'✻',l:'Teardrop-Spoked'},{s:'❂',l:'Circled Open Centre'},
+    {s:'⬤',l:'Black Large Circle'},{s:'⚫',l:'Black Medium Circle'},{s:'⚪',l:'White Medium Circle'},
+    {s:'🔴',l:'Red Circle'},{s:'🟠',l:'Orange Circle'},{s:'🟡',l:'Yellow Circle'},
+    {s:'🟢',l:'Green Circle'},{s:'🔵',l:'Blue Circle'},{s:'🟣',l:'Purple Circle'},
+    {s:'🔶',l:'Orange Diamond'},{s:'🔷',l:'Blue Diamond'},{s:'🔸',l:'Small Orange Diamond'},
+    {s:'🔹',l:'Small Blue Diamond'},{s:'🔺',l:'Red Up Triangle'},{s:'🔻',l:'Red Down Triangle'},
+    {s:'▬',l:'Black Rectangle'},{s:'▭',l:'White Rectangle'},{s:'〰',l:'Wavy Dash'},
+    {s:'─',l:'Horizontal Line'},{s:'━',l:'Heavy Line'},{s:'═',l:'Double Line'},
+    {s:'│',l:'Vertical Line'},{s:'┃',l:'Heavy Vertical'},{s:'║',l:'Double Vertical'},
+    {s:'╔╗\n║ ║\n╚╝',l:'Box Frame',t:true},{s:'┌─┐\n│ │\n└─┘',l:'Light Box',t:true},
+  ],
+  currency: [
+    {s:'$',l:'Dollar'},{s:'€',l:'Euro'},{s:'£',l:'Pound'},{s:'¥',l:'Yen'},{s:'¢',l:'Cent'},
+    {s:'₿',l:'Bitcoin'},{s:'₩',l:'Won'},{s:'₹',l:'Rupee'},{s:'₽',l:'Ruble'},{s:'₺',l:'Lira'},
+    {s:'₪',l:'Shekel'},{s:'₴',l:'Hryvnia'},{s:'₦',l:'Naira'},{s:'₱',l:'Peso'},
+    {s:'💰',l:'Money Bag'},{s:'💵',l:'Dollar Bill'},{s:'💴',l:'Yen Bill'},{s:'💶',l:'Euro Bill'},
+    {s:'💷',l:'Pound Bill'},{s:'💳',l:'Card'},{s:'🏧',l:'ATM'},{s:'💹',l:'Chart Yen'},
+    {s:'📈',l:'Up Chart'},{s:'📉',l:'Down Chart'},{s:'📊',l:'Bar Chart'},
+    {s:'%',l:'Percent'},{s:'‰',l:'Per Mille'},{s:'‱',l:'Per Ten Thousand'},
+    {s:'#',l:'Number Sign'},{s:'№',l:'Numero'},{s:'™',l:'Trademark'},{s:'®',l:'Registered'},
+    {s:'©',l:'Copyright'},{s:'½',l:'One Half'},{s:'¼',l:'One Quarter'},{s:'¾',l:'Three Quarters'},
+    {s:'°',l:'Degree'},{s:'±',l:'Plus-Minus'},{s:'×',l:'Multiply'},{s:'÷',l:'Divide'},
+    {s:'∞',l:'Infinity'},{s:'≈',l:'Approximately'},{s:'≠',l:'Not Equal'},{s:'≤',l:'Less or Equal'},
+    {s:'≥',l:'Greater or Equal'},{s:'∑',l:'Summation'},{s:'√',l:'Square Root'},
+  ],
+  hands: [
+    {s:'👍',l:'Thumbs Up'},{s:'👎',l:'Thumbs Down'},{s:'👌',l:'OK'},{s:'🤌',l:'Pinched'},
+    {s:'🤏',l:'Pinching'},{s:'✌',l:'Victory'},{s:'🤞',l:'Crossed Fingers'},{s:'🖖',l:'Vulcan'},
+    {s:'🤟',l:'Love-You'},{s:'🤘',l:'Horns'},{s:'🤙',l:'Call Me'},{s:'👈',l:'Left'},
+    {s:'👉',l:'Right'},{s:'👆',l:'Up'},{s:'🖕',l:'Middle'},{s:'👇',l:'Down'},
+    {s:'☝',l:'Index Up'},{s:'👋',l:'Wave'},{s:'🤚',l:'Raised Back'},{s:'🖐',l:'Hand'},
+    {s:'✋',l:'Raised'},{s:'🖖',l:'Spock'},{s:'👏',l:'Clap'},{s:'🙌',l:'Raised Both'},
+    {s:'🤲',l:'Palms Up'},{s:'🤝',l:'Handshake'},{s:'🙏',l:'Pray'},{s:'✍',l:'Writing'},
+    {s:'💅',l:'Nail Polish'},{s:'🤳',l:'Selfie'},{s:'💪',l:'Bicep'},{s:'🦾',l:'Mechanical Arm'},
+    {s:'🦵',l:'Leg'},{s:'🦶',l:'Foot'},{s:'👂',l:'Ear'},{s:'🦻',l:'Ear with Aid'},
+    {s:'👃',l:'Nose'},{s:'🧠',l:'Brain'},{s:'👁',l:'Eye'},{s:'👀',l:'Eyes'},
+    {s:'👶',l:'Baby'},{s:'🧒',l:'Child'},{s:'👦',l:'Boy'},{s:'👧',l:'Girl'},
+    {s:'🧑',l:'Person'},{s:'👩',l:'Woman'},{s:'👨',l:'Man'},{s:'👩‍💼',l:'Woman Office'},
+    {s:'👨‍💼',l:'Man Office'},{s:'👩‍⚖',l:'Woman Judge'},{s:'👨‍⚖',l:'Man Judge'},
+    {s:'🏘',l:'Houses'},{s:'👪',l:'Family'},{s:'👨‍👩‍👧',l:'Family Girl'},{s:'👨‍👩‍👦',l:'Family Boy'},
+  ],
+  nature: [
+    {s:'☀',l:'Sun'},{s:'🌤',l:'Sun Cloud'},{s:'⛅',l:'Sun Small Cloud'},{s:'🌥',l:'Cloud Sun'},
+    {s:'☁',l:'Cloud'},{s:'🌦',l:'Rain Sun'},{s:'🌈',l:'Rainbow'},{s:'⭐',l:'Star'},
+    {s:'🌟',l:'Glowing Star'},{s:'💫',l:'Dizzy Star'},{s:'✨',l:'Sparkles'},{s:'🌙',l:'Crescent'},
+    {s:'🌛',l:'First Quarter'},{s:'🌝',l:'Full Moon Face'},{s:'🌞',l:'Sun Face'},
+    {s:'⛄',l:'Snowman'},{s:'❄',l:'Snowflake'},{s:'🔥',l:'Fire'},{s:'💧',l:'Droplet'},
+    {s:'🌊',l:'Wave'},{s:'🌸',l:'Cherry Blossom'},{s:'🌺',l:'Hibiscus'},{s:'🌻',l:'Sunflower'},
+    {s:'🌹',l:'Rose'},{s:'🍀',l:'4-Leaf Clover'},{s:'🌿',l:'Herb'},{s:'🍃',l:'Leaves'},
+    {s:'🌱',l:'Seedling'},{s:'🌳',l:'Tree'},{s:'🌲',l:'Evergreen'},{s:'🌴',l:'Palm'},
+    {s:'🦋',l:'Butterfly'},{s:'🐝',l:'Bee'},{s:'🐦',l:'Bird'},{s:'🦅',l:'Eagle'},
+    {s:'🦁',l:'Lion'},{s:'🐯',l:'Tiger'},{s:'🦊',l:'Fox'},{s:'🐻',l:'Bear'},
+    {s:'♻',l:'Recycle'},{s:'🌎',l:'Globe Americas'},{s:'🌍',l:'Globe Africa'},{s:'🌏',l:'Globe Asia'},
+    {s:'⛰',l:'Mountain'},{s:'🏔',l:'Snow Mountain'},{s:'🗻',l:'Mt Fuji'},{s:'🏡',l:'Home'},
+  ],
+  ascii: [
+    // ── Individual Symbols ──
+    {s:'™',l:'Trademark'},{s:'®',l:'Registered'},{s:'©',l:'Copyright'},
+    {s:'√',l:'Square Root'},{s:'☑',l:'Check Box'},{s:'☒',l:'X Box'},
+    {s:'♬',l:'Music Note Double'},{s:'♩',l:'Quarter Note'},{s:'♭',l:'Flat'},
+    {s:'♪',l:'Music Note'},{s:'☎',l:'Phone Black'},{s:'☏',l:'Phone White'},
+    {s:'♨',l:'Hot Springs'},{s:'♤',l:'Spade Outline'},{s:'♠',l:'Spade'},
+    {s:'♣',l:'Club'},{s:'♧',l:'Club Outline'},{s:'♦',l:'Diamond'},
+    {s:'♢',l:'Diamond Outline'},{s:'◊',l:'Lozenge'},{s:'♥',l:'Heart'},
+    {s:'♡',l:'Heart Outline'},{s:'ღ',l:'Georgian Heart'},{s:'❤',l:'Heavy Heart'},
+    {s:'ஓ',l:'Om'},{s:'ஐ',l:'Tamil Symbol'},{s:'☆',l:'White Star'},
+    {s:'★',l:'Black Star'},{s:'₪',l:'Shekel'},{s:'¡',l:'Inverted Exclaim'},
+    {s:'Þ',l:'Thorn'},{s:'μ',l:'Micro'},{s:'♂',l:'Male'},{s:'♀',l:'Female'},
+    {s:'☜',l:'Left Pointing'},{s:'☞',l:'Right Pointing'},{s:'⊙',l:'Circle Dot'},
+    {s:'◎',l:'Bullseye'},{s:'◐',l:'Half Left'},{s:'◑',l:'Half Right'},
+    {s:'↔',l:'Left Right Arrow'},{s:'↕',l:'Up Down Arrow'},{s:'℡',l:'TEL'},
+    {s:'№',l:'Numero'},{s:'◈',l:'Diamond Square'},{s:'ξ',l:'Xi'},
+    {s:'∮',l:'Contour Integral'},{s:'￥',l:'Yen Full'},{s:'￡',l:'Pound Full'},
+    {s:'∞',l:'Infinity'},{s:'•',l:'Bullet'},{s:'◦',l:'White Bullet'},
+    {s:'∏',l:'Product'},{s:'۩',l:'Mosque'},{s:'۞',l:'Star Cross'},
+    {s:'ю',l:'Yu'},{s:'Ю',l:'YU Cap'},{s:'※',l:'Reference'},
+    {s:'Ψ',l:'Psi'},{s:'彡',l:'Three Lines'},{s:'乀',l:'CJK Stroke'},
+    {s:'∑',l:'Sigma'},{s:'⌒',l:'Arc'},{s:'＠',l:'Fullwidth At'},
+    {s:'‰',l:'Per Mille'},{s:'Ω',l:'Omega'},{s:'∈',l:'Element Of'},
+    {s:'↖',l:'Up-Left Arrow'},{s:'↗',l:'Up-Right Arrow'},
+    {s:'↙',l:'Down-Left Arrow'},{s:'↘',l:'Down-Right Arrow'},
+    {s:'⊕',l:'Circle Plus'},{s:'△',l:'Triangle Outline'},
+    {s:'⊂',l:'Subset Of'},{s:'⊃',l:'Superset Of'},{s:'∪',l:'Union'},
+    {s:'∩',l:'Intersection'},{s:'⊥',l:'Perpendicular'},{s:'∀',l:'For All'},
+    {s:'∵',l:'Because'},{s:'∴',l:'Therefore'},{s:'‖',l:'Double Vertical'},
+    {s:'§',l:'Section'},{s:'¶',l:'Pilcrow'},{s:'†',l:'Dagger'},
+    {s:'‡',l:'Double Dagger'},{s:'⁂',l:'Asterism'},{s:'☮',l:'Peace'},
+    {s:'☯',l:'Yin Yang'},{s:'☢',l:'Radioactive'},{s:'☸',l:'Dharma Wheel'},
+    {s:'☹',l:'Sad Face'},{s:'☻',l:'Black Smiley'},{s:'☺',l:'White Smiley'},
+    {s:'☼',l:'Sun Wheel'},{s:'☽',l:'Crescent Left'},{s:'☾',l:'Crescent Right'},
+    {s:'☄',l:'Comet'},{s:'☇',l:'Lightning'},{s:'☈',l:'Thunder'},
+    {s:'☉',l:'Sun Circle'},{s:'☊',l:'Ascending Node'},{s:'☋',l:'Descending Node'},
+    {s:'☌',l:'Conjunction'},{s:'☍',l:'Opposition'},{s:'☀',l:'Sun'},
+    {s:'☁',l:'Cloud'},{s:'☂',l:'Umbrella'},{s:'☃',l:'Snowman'},
+    {s:'♔',l:'White King'},{s:'♕',l:'White Queen'},{s:'♚',l:'Black King'},
+    {s:'♛',l:'Black Queen'},{s:'♝',l:'Black Bishop'},{s:'♞',l:'Black Knight'},
+    {s:'✙',l:'Cross'},{s:'✈',l:'Airplane'},{s:'✉',l:'Envelope'},
+    {s:'✌',l:'Victory'},{s:'✁',l:'Cut Here'},{s:'✎',l:'Pencil'},
+    {s:'✐',l:'Pencil Up'},{s:'❀',l:'White Flower'},{s:'✰',l:'Shadowed Star'},
+    {s:'❁',l:'8-Petal Flower'},{s:'❥',l:'Rotated Heart'},{s:'❦',l:'Floral Heart'},
+    {s:'❧',l:'Floral Heart Deco'},{s:'➳',l:'Arrow Heart'},{s:'➽',l:'Arrow Bold'},
+    {s:'〠',l:'Postal Mark Face'},{s:'〄',l:'Japan Industrial'},
+    {s:'㍿',l:'Corporation'},{s:'✿',l:'Flower'},{s:'✾',l:'Flower Outline'},
+    {s:'❃',l:'Spoked Asterisk'},{s:'✺',l:'Sixteen Pointed'},
+    {s:'❇',l:'Sparkle'},{s:'❈',l:'Heavy Sparkle'},{s:'❊',l:'Eight Petal'},
+    {s:'❉',l:'Balloon Spoked'},{s:'✲',l:'Open Centre Star'},
+    {s:'✩',l:'Stress Outlined'},{s:'✫',l:'Open Centre Black'},
+    {s:'✬',l:'Black Centre White'},{s:'✭',l:'Outlined Black'},
+    {s:'✪',l:'Circled White Star'},{s:'❂',l:'Circled Open Centre'},
+    {s:'◕',l:'Circle Almost Full'},{s:'Θ',l:'Theta'},{s:'♋',l:'Cancer'},
+    {s:'❝',l:'Turned Comma Open'},{s:'❞',l:'Comma Close'},
+    {s:'◠',l:'Upper Semicircle'},{s:'◡',l:'Lower Semicircle'},
+    {s:'╭',l:'Arc Top Left'},{s:'╮',l:'Arc Top Right'},
+    {s:'╯',l:'Arc Bottom Right'},{s:'╰',l:'Arc Bottom Left'},
+    {s:'◢',l:'Black UR Triangle'},{s:'◣',l:'Black UL Triangle'},
+    {s:'◥',l:'Black LR Triangle'},{s:'◤',l:'Black LL Triangle'},
+    {s:'▀',l:'Upper Half Block'},{s:'▄',l:'Lower Half Block'},
+    {s:'█',l:'Full Block'},{s:'▌',l:'Left Half Block'},
+    {s:'▐',l:'Right Half Block'},{s:'▬',l:'Black Rectangle'},
+    {s:'▣',l:'White Square Centre'},{s:'▤',l:'Horiz Lines'},
+    {s:'▥',l:'Vert Lines'},{s:'▦',l:'Grid'},{s:'▩',l:'Diagonal Crosshatch'},
+    {s:'▧',l:'UL to LR Diagonal'},{s:'▨',l:'UR to LL Diagonal'},
+    {s:'◘',l:'Inverse Bullet'},{s:'◙',l:'Inverse White Circle'},
+    {s:'∂',l:'Partial Differential'},{s:'║',l:'Double Vertical Line'},
+    {s:'╗',l:'Double Down Left'},{s:'╔',l:'Double Down Right'},
+    {s:'╝',l:'Double Up Left'},{s:'╚',l:'Double Up Right'},
+    {s:'╬',l:'Double Cross'},{s:'╓',l:'Down Right Single-Double'},
+    {s:'╩',l:'Double Up Tee'},{s:'╠',l:'Double Left Tee'},
+    {s:'═',l:'Double Horizontal'},{s:'┠',l:'Left Mid'},
+    {s:'┨',l:'Right Mid'},{s:'┯',l:'Top Tee'},{s:'┷',l:'Bottom Tee'},
+    {s:'┏',l:'Heavy Top Left'},{s:'┓',l:'Heavy Top Right'},
+    {s:'┗',l:'Heavy Bot Left'},{s:'┛',l:'Heavy Bot Right'},
+    {s:'┳',l:'Heavy Top Tee'},{s:'┌',l:'Light Top Left'},
+    {s:'┐',l:'Light Top Right'},{s:'└',l:'Light Bot Left'},
+    {s:'┘',l:'Light Bot Right'},{s:'∟',l:'Right Angle'},
+    {s:'「',l:'Corner Bracket L'},{s:'」',l:'Corner Bracket R'},
+    {s:'▆',l:'Lower 75 Block'},{s:'▇',l:'Lower 87 Block'},
+    {s:'∠',l:'Angle'},{s:'∨',l:'Logical Or'},{s:'∧',l:'Logical And'},
+    {s:'▓',l:'Dark Shade'},{s:'▒',l:'Medium Shade'},{s:'░',l:'Light Shade'},
+    {s:'ψ',l:'Psi Lowercase'},{s:'♆',l:'Neptune'},{s:'☪',l:'Star Crescent'},
+    {s:'☭',l:'Hammer Sickle'},{s:'℘',l:'Script P'},{s:'ℑ',l:'Fraktur I'},
+    {s:'ℜ',l:'Fraktur R'},{s:'ℵ',l:'Alef'},{s:'♏',l:'Scorpio'},
+    {s:'η',l:'Eta'},{s:'α',l:'Alpha'},{s:'ʊ',l:'Upsilon'},
+    {s:'ϟ',l:'Lightning Koppa'},{s:'ツ',l:'Katakana Tu'},
+    {s:'回',l:'Box CJK'},{s:'⅓',l:'One Third'},{s:'⅔',l:'Two Thirds'},
+    {s:'⅜',l:'Three Eighths'},{s:'⅝',l:'Five Eighths'},
+    {s:'⅞',l:'Seven Eighths'},{s:'℅',l:'Care Of'},{s:'℃',l:'Celsius'},
+    {s:'⊿',l:'Right Triangle'},{s:'↑',l:'Up Arrow'},{s:'↓',l:'Down Arrow'},
+    {s:'←',l:'Left Arrow'},{s:'→',l:'Right Arrow'},{s:'▲',l:'Up Triangle'},
+    {s:'▼',l:'Down Triangle'},{s:'◆',l:'Black Diamond'},{s:'◇',l:'White Diamond'},
+    {s:'■',l:'Black Square'},{s:'□',l:'White Square'},{s:'▽',l:'White Down Triangle'},
+    {s:'⁃',l:'Hyphen Bullet'},{s:'〒',l:'Japanese Post'},
+    {s:'㊣',l:'Ideograph Correct'},{s:'㊚',l:'Ideograph Male'},
+    {s:'㊛',l:'Ideograph Female'},{s:'♈',l:'Aries'},{s:'♒',l:'Aquarius'},
+    {s:'✓',l:'Check'},{s:'✔',l:'Heavy Check'},{s:'✕',l:'Mult X'},
+    {s:'✖',l:'Heavy X'},{s:'✗',l:'Ballot X'},{s:'✘',l:'Heavy Ballot X'},
+    {s:'✄',l:'Scissors'},{s:'✂',l:'Scissors Cut'},{s:'✆',l:'Phone Location'},
+    {s:'♱',l:'Latin Cross Outline'},{s:'♰',l:'Latin Cross'},{s:'☿',l:'Mercury'},
+    {s:'♔',l:'White King'},{s:'⚜',l:'Fleur de Lis'},{s:'☠',l:'Skull Crossbones'},
+    {s:'☣',l:'Biohazard'},{s:'☚',l:'Left Index'},{s:'☛',l:'Right Index'},
+    {s:'☝',l:'Up Index'},{s:'☟',l:'Down Index'},{s:'✍',l:'Writing Hand'},
+    {s:'⊗',l:'Circle Times'},{s:'◯',l:'Large Circle'},{s:'◔',l:'Circle Upper Right'},
+    {s:'✦',l:'4-Point Star'},{s:'✧',l:'4-Point Outline Star'},
+    {s:'✱',l:'Heavy Asterisk'},{s:'✲',l:'Open Centre Asterisk'},
+    {s:'✳',l:'8-Spoked Asterisk'},{s:'❄',l:'Snowflake'},
+    {s:'✶',l:'6-Pointed Black Star'},{s:'✴',l:'8-Pointed Black Star'},
+    {s:'❋',l:'Heavy Teardrop-Spoked'},{s:'❖',l:'Diamond Minus White'},
+    {s:'↖',l:'NW Arrow'},{s:'↗',l:'NE Arrow'},{s:'↙',l:'SW Arrow'},
+    {s:'↘',l:'SE Arrow'},{s:'➹',l:'Arrow Curved'},{s:'➸',l:'Arrow'},
+    {s:'▶',l:'Right Triangle'},{s:'▷',l:'White Right Triangle'},
+    {s:'◀',l:'Left Triangle'},{s:'◁',l:'White Left Triangle'},
+    {s:'㊈',l:'Circled 8'},{s:'㊉',l:'Circled 9'},{s:'㊊',l:'Circled 10'},
+    {s:'㊋',l:'Circled 11'},{s:'㊌',l:'Circled 12'},{s:'㊍',l:'Circled 13'},
+    {s:'㊎',l:'Circled 14'},{s:'㊏',l:'Circled 15'},{s:'㊐',l:'Circled 16'},
+    {s:'㊑',l:'Circled 17'},{s:'㊒',l:'Circled 18'},{s:'㊓',l:'Circled 19'},
+    {s:'㊔',l:'Circled 20'},{s:'㊕',l:'Circled 21'},{s:'㊖',l:'Circled 22'},
+    {s:'㊗',l:'Circled Congrats'},{s:'㊀',l:'Circ 0'},{s:'㊁',l:'Circ 1'},
+    {s:'㊂',l:'Circ 2'},{s:'㊃',l:'Circ 3'},{s:'㊄',l:'Circ 4'},
+    {s:'㊅',l:'Circ 5'},{s:'㊆',l:'Circ 6'},{s:'㊇',l:'Circ 7'},
+    {s:'㊝',l:'Ideograph Secret'},
+    {s:'ⓐ',l:'Circle a'},{s:'ⓑ',l:'Circle b'},{s:'ⓒ',l:'Circle c'},
+    {s:'ⓓ',l:'Circle d'},{s:'ⓔ',l:'Circle e'},{s:'ⓕ',l:'Circle f'},
+    {s:'ⓖ',l:'Circle g'},{s:'ⓗ',l:'Circle h'},{s:'ⓘ',l:'Circle i'},
+    {s:'ⓙ',l:'Circle j'},{s:'ⓚ',l:'Circle k'},{s:'ⓛ',l:'Circle l'},
+    {s:'ⓜ',l:'Circle m'},{s:'ⓝ',l:'Circle n'},{s:'ⓞ',l:'Circle o'},
+    {s:'ⓟ',l:'Circle p'},{s:'ⓠ',l:'Circle q'},{s:'ⓡ',l:'Circle r'},
+    {s:'ⓢ',l:'Circle s'},{s:'ⓣ',l:'Circle t'},{s:'ⓤ',l:'Circle u'},
+    {s:'ⓥ',l:'Circle v'},{s:'ⓦ',l:'Circle w'},{s:'ⓧ',l:'Circle x'},
+    {s:'ⓨ',l:'Circle y'},
+    {s:'๑',l:'Thai 1'},{s:'๒',l:'Thai 2'},{s:'๓',l:'Thai 3'},
+    {s:'๔',l:'Thai 4'},{s:'๕',l:'Thai 5'},{s:'๖',l:'Thai 6'},
+    {s:'๗',l:'Thai 7'},{s:'๘',l:'Thai 8'},{s:'๙',l:'Thai 9'},
+    {s:'γ',l:'Gamma'},{s:'ō',l:'O Macron'},{s:'ε',l:'Epsilon'},
+    {s:'ζ',l:'Zeta'},{s:'ω',l:'Omega Lowercase'},{s:'β',l:'Beta'},
+    {s:'ß',l:'Sharp S'},{s:'æ',l:'AE'},{s:'ↂ',l:'Roman 2000'},
+    {s:'ↈ',l:'Roman 100k'},{s:'℗',l:'Sound Recording'},
+    {s:'‼',l:'Double Exclaim'},{s:'¤',l:'Currency Generic'},
+    {s:'¿',l:'Inverted Question'},{s:'€',l:'Euro'},{s:'۵',l:'Arabic 5'},
+    {s:'٭',l:'5-Pointed Star'},{s:'ҳ',l:'Ha with Descender'},
+    {s:'の',l:'Japanese No'},{s:'あ',l:'Japanese A'},
+    {s:'べ',l:'Japanese Be'},{s:'ぃ',l:'Japanese I'},
+    {s:'ж',l:'Cyrillic Zhe'},
+    // ── Thai/Arabic Ornaments ──
+    {s:'๑۩۞۩๑',l:'Thai Ornament',t:true},
+    {s:'๑۩ﺴ۩๑',l:'Thai Ornament 2',t:true},
+    {s:'Ƹ̵̡Ӝ̵̨̄Ʒ',l:'Butterfly',t:true},
+    {s:'εїз',l:'Butterfly Alt',t:true},
+    {s:'웃',l:'Person Korean',t:true},
+    {s:'웃 + 웃',l:'Person Plus',t:true},
+    {s:'웃❄Ѽϟ',l:'Ice Storm',t:true},
+    {s:'Ƹ̵̡Ӝ̵̨̄Ʒ ¸.•*¨*`•.¸☆웃',l:'Butterfly Star',t:true},
+    // ── Decorative Text Lines ──
+    {s:'•·.·´¯`·.·•',l:'Decorative Line',t:true},
+    {s:'━━━━━━━━━━',l:'Thick Line',t:true},
+    {s:'══════════',l:'Double Line',t:true},
+    {s:'──────────',l:'Thin Line',t:true},
+    {s:'~~~~~~~~~~',l:'Wave Line',t:true},
+    {s:'- - - - - - - -',l:'Dashed Line',t:true},
+    {s:'· · · · · · · ·',l:'Dotted Line',t:true},
+    {s:'»»————————-',l:'Arrow Line Right',t:true},
+    {s:'-————————-««',l:'Arrow Line Left',t:true},
+    {s:'✦·········✦',l:'Star Dots',t:true},
+    {s:'◈◈◈◈◈◈◈◈',l:'Diamond Row',t:true},
+    {s:'•.★*...*★.•',l:'Star Line',t:true},
+    {s:'ıllıllı',l:'Audio Bars',t:true},
+    {s:'█║▌│█│║▌║',l:'Bar Pattern',t:true},
+    {s:'││█║▌│║▌║',l:'Bar Pattern 2',t:true},
+    {s:'┣▇▇▇═─',l:'Progress Bar',t:true},
+    {s:'░░░░░░░░',l:'Light Shade Row',t:true},
+    {s:'▒▒▒▒▒▒▒▒',l:'Medium Shade Row',t:true},
+    {s:'▓▓▓▓▓▓▓▓',l:'Dark Shade Row',t:true},
+    {s:'████████',l:'Full Block Row',t:true},
+    {s:'▀▄▀▄▀▄▀▄▀▄▀▄▀',l:'Checkerboard Top',t:true},
+    {s:'▄▀▄▀▄▀▄▀▄▀▄▀▄▀',l:'Checkerboard Bot',t:true},
+    {s:'███▓▒░░..░░▒▓███',l:'Gradient Block',t:true},
+    {s:'°•۰•°',l:'Bullet Chain',t:true},
+    {s:'۰•● ●•۰',l:'Bullet Orbs',t:true},
+    {s:'°ºO Oº°',l:'Circle Chain',t:true},
+    {s:'✚✪✣✤✥✦✧✩✫✬✭✮✯✰✱✲✳',l:'Star Set',t:true},
+    {s:'⊹⊱✿ ✿⊰⊹',l:'Flower Wings',t:true},
+    {s:'♥♣♠•♂♀♪',l:'Card Symbols Row',t:true},
+    {s:'↕‼¶§↑↓→←∟↔▲▼',l:'Direction Set',t:true},
+    {s:'Oº°\'¨ ¨\'°ºO',l:'Fancy O',t:true},
+    {s:'≈≌ﺴ۩๑',l:'Wave Mosque',t:true},
+    {s:'╰☆╮',l:'Star Wing',t:true},
+    {s:'*:･ﾟ✧',l:'Sparkle',t:true},
+    {s:'✧*｡',l:'Star Dot',t:true},
+    {s:'.:｡✿*ﾟ',l:'Flower Sparkle',t:true},
+    {s:'★彡',l:'Star Swoosh Right',t:true},
+    {s:'彡★',l:'Star Swoosh Left',t:true},
+    // ── Box Frames ──
+    {s:'╔═.♥.══════╗\n╚══════.♥.═╝',l:'Heart Frame',t:true},
+    {s:'╔═══════╗\n║           ║\n╚═══════╝',l:'Double Box',t:true},
+    {s:'┌───────┐\n│           │\n└───────┘',l:'Light Box',t:true},
+    {s:'【】',l:'Square Brackets',t:true},
+    {s:'《 》',l:'Double Angle Brackets',t:true},
+    {s:'〖〗',l:'Lenticular Brackets',t:true},
+    {s:'『』',l:'White Corner Brackets',t:true},
+    {s:'「 」',l:'Corner Brackets',t:true},
+    // ── Faces ──
+    {s:'｡◕‿◕｡',l:'Happy Face',t:true},
+    {s:'(◕‿◕)',l:'Simple Happy',t:true},
+    {s:'(ಠ_ಠ)',l:'Disapproval',t:true},
+    {s:'┌(ಠ_ಠ)┘',l:'Disapproval Dance',t:true},
+    {s:'٩(×̯×)۶',l:'Frustrated',t:true},
+    {s:'٩(●̮̮̃•̃)۶',l:'Cheerful',t:true},
+    {s:'ʕ•ᴥ•ʔ',l:'Bear Face',t:true},
+    {s:'(づ｡◕‿‿◕｡)づ',l:'Hugging',t:true},
+    {s:'¯\\_(ツ)_/¯',l:'Shrug',t:true},
+    {s:'✿◕ ‿ ◕✿',l:'Flower Face',t:true},
+    {s:'~(˘▾˘~)',l:'Happy Sway',t:true},
+    {s:'(づ￣ ³￣)づ',l:'Kiss',t:true},
+    {s:'(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧',l:'Magic',t:true},
+    {s:'-(°_o)/¯',l:'Confused',t:true},
+    {s:'┐(-｡ｰ┌)',l:'Meh',t:true},
+    {s:'ヽ(´ー｀)ノ',l:'Carefree',t:true},
+    {s:'٩(͡๏̯͡๏)۶',l:'Wide Eyes',t:true},
+    {s:'≧△≦',l:'Crying Smile',t:true},
+    {s:'(°ロ°)☝',l:'Alert Point',t:true},
+    {s:'ε(●̮̮̃•̃)з',l:'Loving',t:true},
+    {s:'◕‿-｡',l:'Wink Face',t:true},
+    {s:'⊙▽⊙',l:'Wide Happy',t:true},
+    {s:'◑▂◐',l:'Sad Eyes',t:true},
+    {s:'◑０◐',l:'Zero Eyes',t:true},
+    {s:'◑︿◐',l:'Arc Eyes',t:true},
+    {s:'◑ω◐',l:'Omega Eyes',t:true},
+    // ── Pre-Built Designs ──
+    {s:'ı(¯`•._)(¯`•._)\n(_¸.•\'´$$*`\'•.¸_)(_¸.•\'´$$*`\'•.¸_)',l:'Money Design',t:true},
+    {s:'ҳ̸Ҳ̸ҳ',l:'Triple Cross',t:true},
+    {s:'(̲̅:̲̅:̲̅:̲̅[̲̅ ̲̅]̲̅:̲̅:̲̅:̲̅)',l:'Decorated Bracket',t:true},
+    {s:'√v^√v^√♥',l:'Heartbeat',t:true},
+    {s:'[ FREE ]',l:'Free Tag',t:true},
+    {s:'[ NEW ]',l:'New Tag',t:true},
+    {s:'«----»',l:'Arrow Brackets',t:true},
+    {s:'[[]]',l:'Double Brackets',t:true},
+    {s:'╚»',l:'Double Right Corner',t:true},
+    {s:'«╝',l:'Double Left Corner',t:true},
+    {s:'▬♦ஜ ஒ ண இ ஆ ௰',l:'Tamil Deco Row',t:true},
+    {s:'• ¤ € ۵ † ٭ ‡ • « » § ¿ ® © ¡',l:'Misc Symbols Row',t:true},
+    {s:'☠ ☮ ☯ ♠ Ω ♤ ♣ ♧ ♥ ♡ ♦ ♢',l:'Suit Symbols Row',t:true},
+  ],
+};
+
+// Flatten all symbols for "all" and search
+const ALL_SYMS = Object.values(SYM_LIBRARY).flat();
+
+let symCurrentCat = 'mortgage';
+let symSelected = null;
+
+function openSymbolPicker() {
+  document.getElementById('symbol-modal').classList.add('open');
+  showSymCat('mortgage');
+  syncColorWidget('cw-qr-caption-color','#ffffff');
+}
+
+function closeSymbolPicker() {
+  document.getElementById('symbol-modal').classList.remove('open');
+}
+
+function showSymCat(cat) {
+  symCurrentCat = cat;
+  document.querySelectorAll('.sym-tab').forEach(t => t.classList.remove('active'));
+  event && event.target && event.target.classList.add('active');
+  const syms = cat === 'all' ? ALL_SYMS : (SYM_LIBRARY[cat] || []);
+  renderSymGrid(syms);
+  document.getElementById('symbol-search').value = '';
+}
+
+function filterSymbols(q) {
+  if (!q.trim()) {
+    showSymCat(symCurrentCat);
+    return;
+  }
+  const ql = q.toLowerCase();
+  const found = ALL_SYMS.filter(s =>
+    s.s.toLowerCase().includes(ql) || s.l.toLowerCase().includes(ql)
+  );
+  renderSymGrid(found);
+}
+
+function renderSymGrid(syms) {
+  const grid = document.getElementById('symbol-grid');
+  grid.innerHTML = '';
+  syms.forEach(sym => {
+    const btn = document.createElement('button');
+    btn.className = 'sym-btn' + (sym.t ? ' text-sym' : '');
+    btn.title = sym.l;
+    btn.textContent = sym.s;
+    btn.addEventListener('click', () => {
+      symSelected = sym.s;
+      document.getElementById('symbol-preview').textContent = sym.s + '  — ' + sym.l;
+      grid.querySelectorAll('.sym-btn').forEach(b => b.style.outline = '');
+      btn.style.outline = '2px solid #D4A017';
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function insertSymbolAsTextBox() {
+  if (!symSelected) { alert('Click a symbol first!'); return; }
+  const size = parseInt(document.getElementById('symbol-size').value) || 96;
+
+  // Create a new text box on the poster with the selected symbol
+  tbCount++;
+  const poster = document.getElementById('poster');
+  const box = document.createElement('div');
+  box.className = 'text-box';
+  box.id = 'tb-' + tbCount;
+  box.style.left = '80px';
+  box.style.top  = '80px';
+  box.style.width = Math.max(120, size * 1.5) + 'px';
+
+  const span = document.createElement('span');
+  span.textContent = symSelected;
+  span.style.cssText = 'font-size:' + size + 'px;font-family:\'Segoe UI\',Arial,sans-serif;font-weight:400;color:#fff;letter-spacing:2px;';
+  span.className = 'fx-shadow';
+  box.appendChild(span);
+
+  const rh = document.createElement('div');
+  rh.className = 'tb-rh';
+  box.appendChild(rh);
+
+  poster.appendChild(box);
+  makeDraggable(box, rh);
+  selectTextBox(box);
+  closeSymbolPicker();
+}
+
+// Close modal on backdrop click
+document.getElementById('symbol-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeSymbolPicker();
+});
+
+// ── CONTACT TEXT OUTLINE ────────────────────────
+function toggleContactOutline(side, on) {
+  const card = document.getElementById('card-' + side);
+  if (!card) return;
+  if (on) { card.classList.add('contact-outline'); }
+  else     { card.classList.remove('contact-outline'); }
+}
+
+</script>
+</body>
+</html>
